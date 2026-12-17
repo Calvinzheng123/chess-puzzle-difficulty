@@ -1,0 +1,15 @@
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Local puzzle datasets (auto-downloaded on run)
+data/*.csv
+data/*.csv.zst
+
+# Local tool / OS artifacts
+.github/modernize/
+.DS_Store
