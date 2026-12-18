@@ -1,0 +1,8 @@
+**
+!app/**
+!src/**
+!configs/**
+!fixtures/**
+!reports/dev/**
+!requirements.txt
+**/__pycache__/**

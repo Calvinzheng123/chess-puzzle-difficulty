@@ -48,9 +48,7 @@ class EngineFeatures:
         self.searches = 0
 
     def analyze(self, board: chess.Board, move: chess.Move):
-        key = json.dumps(
-            ["v1", self.name, self.depth, board.fen(), move.uci()]
-        )
+        key = json.dumps(["v1", self.name, self.depth, board.fen(), move.uci()])
         cached = self.db.execute(
             "SELECT result FROM searches WHERE key=?", (key,)
         ).fetchone()

@@ -1,0 +1,1 @@
+{"scenario":["static","specialist","learning","fatigue","decay","mixed"],"distribution":["normal","uniform"],"policy":["random","near","preferred"],"activity":["fixed","variable"],"session_length":10,"noise":0.05,"theme_spread":200,"seeds":[17,29,61]}

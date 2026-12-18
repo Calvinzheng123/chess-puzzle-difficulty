@@ -42,6 +42,17 @@ def init_history(db):
     """
     )
 
+    existing = {r[1] for r in db.execute("PRAGMA table_info(interactions)")}
+    for name, kind in dict(
+        presented_at="TEXT",
+        session_id="TEXT",
+        duration="REAL",
+        hints="INTEGER DEFAULT 0",
+        tries="INTEGER DEFAULT 1",
+    ).items():
+        if name not in existing:
+            db.execute(f"ALTER TABLE interactions ADD COLUMN {name} {kind}")
+
 
 def create_profile(db, player, rating=DEFAULT_ELO, source=REAL):
     if (
@@ -87,57 +98,86 @@ def update_elo(elo, opponent, solved):
     return max(1.0, elo + 32 * (int(solved) - expected_score(elo, opponent)))
 
 
-def record(db, catalog, player, puzzle, solved, *, source=REAL, simulated_at=None):
+def record(db, *args, **kwargs):
+    with db:
+        return append_result(db, *args, **kwargs)
+
+
+def append_result(
+    db,
+    catalog,
+    player,
+    puzzle,
+    solved,
+    *,
+    source=REAL,
+    simulated_at=None,
+    session_id=None,
+    presented_at=None,
+    duration=None,
+    hints=0,
+    tries=1,
+):
     """Commit a result and all its skill changes together. Real time comes from the clock."""
     if puzzle not in catalog or type(solved) is not bool:
         raise ValueError("Unknown puzzle or invalid outcome")
     if (source == SIMULATED) != (simulated_at is not None):
         raise ValueError("Only simulated events require an explicit time")
     item = catalog[puzzle]
-    with db:
-        # The initial write takes SQLite's writer lock before reading current skill.
-        create_profile(db, player, source=source)
-        when = simulated_at or datetime.now(timezone.utc)
-        if when.utcoffset() is None:
-            raise ValueError("Expected timezone-aware event time")
-        stamp = when.astimezone(timezone.utc).isoformat(timespec="microseconds")
-        last = db.execute(
-            "SELECT max(attempted_at) FROM interactions WHERE player=? AND source=?",
-            (player, source),
-        ).fetchone()[0]
-        if last and stamp < last:
-            raise ValueError("Attempt precedes existing history")
-        state = profile(db, player, source)
-        before = state["elo"]
-        after = update_elo(before, item.rating, solved)
-        themes = {}
-        for theme in sorted(item.motifs):
-            old = state["skills"].get(theme, {}).get("elo", before)
-            themes[theme] = old
-            db.execute(
-                """INSERT INTO skills VALUES (?,?,?,?,1,?)
-                ON CONFLICT(player,source,theme) DO UPDATE SET
-                elo=excluded.elo, attempts=attempts+1, solved=solved+excluded.solved""",
-                (player, source, theme, update_elo(old, item.rating, solved), solved),
-            )
+    if hints < 0 or tries < 1 or (duration is not None and duration < 0):
+        raise ValueError("Invalid telemetry")
+    # The initial write takes SQLite's writer lock before reading current skill.
+    create_profile(db, player, source=source)
+    when = simulated_at or datetime.now(timezone.utc)
+    if when.utcoffset() is None:
+        raise ValueError("Expected timezone-aware event time")
+    stamp = when.astimezone(timezone.utc).isoformat(timespec="microseconds")
+    if presented_at is not None and (
+        presented_at.utcoffset() is None or presented_at > when
+    ):
+        raise ValueError("Presentation must precede completion")
+    last = db.execute(
+        "SELECT max(attempted_at) FROM interactions WHERE player=? AND source=?",
+        (player, source),
+    ).fetchone()[0]
+    if last and stamp < last:
+        raise ValueError("Attempt precedes existing history")
+    state = profile(db, player, source)
+    before = state["elo"]
+    after = update_elo(before, item.rating, solved)
+    themes = {}
+    for theme in sorted(item.motifs):
+        old = state["skills"].get(theme, {}).get("elo", before)
+        themes[theme] = old
         db.execute(
-            "UPDATE profiles SET elo=? WHERE player=? AND source=?",
-            (after, player, source),
+            """INSERT INTO skills VALUES (?,?,?,?,1,?)
+            ON CONFLICT(player,source,theme) DO UPDATE SET
+            elo=excluded.elo, attempts=attempts+1, solved=solved+excluded.solved""",
+            (player, source, theme, update_elo(old, item.rating, solved), solved),
         )
-        db.execute(
-            """INSERT INTO interactions
-            (player,source,puzzle,attempted_at,solved,puzzle_rating,elo_before,elo_after,themes_before)
-            VALUES (?,?,?,?,?,?,?,?,?)""",
-            (
-                player,
-                source,
-                puzzle,
-                stamp,
-                solved,
-                item.rating,
-                before,
-                after,
-                json.dumps(themes),
-            ),
-        )
+    db.execute(
+        "UPDATE profiles SET elo=? WHERE player=? AND source=?",
+        (after, player, source),
+    )
+    db.execute(
+        """INSERT INTO interactions
+        (player,source,puzzle,attempted_at,solved,puzzle_rating,elo_before,elo_after,themes_before,session_id,duration,hints,tries,presented_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (
+            player,
+            source,
+            puzzle,
+            stamp,
+            solved,
+            item.rating,
+            before,
+            after,
+            json.dumps(themes),
+            session_id,
+            duration,
+            hints,
+            tries,
+            presented_at.isoformat() if presented_at else None,
+        ),
+    )
     return after

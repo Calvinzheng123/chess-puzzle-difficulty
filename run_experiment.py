@@ -8,7 +8,6 @@ import os
 import time
 from pathlib import Path
 
-import numpy as np
 
 # Ensure Matplotlib uses a writable config/cache directory if default is read-only
 os.environ.setdefault("MPLCONFIGDIR", "/tmp/matplotlib-cache")

@@ -22,6 +22,13 @@ def simulate(
     min_skill=900,
     max_skill=2100,
     theme_spread=200,
+    scenario="legacy",
+    distribution="uniform",
+    policy="random",
+    session_length=10,
+    activity="fixed",
+    noise=0.05,
+    single_player=None,
 ):
     """Draw latent skills per player and motif. Estimated profiles start at 1500."""
     if (
@@ -34,13 +41,37 @@ def simulate(
     rng = random.Random(seed)
     ids = sorted(catalog)
     themes = sorted({t for p in catalog.values() for t in p.motifs})
-    players = [f"sim-{seed}-{i}" for i in range(users)]
+    if single_player and users != 1:
+        raise ValueError("Named run requires exactly one player")
+    players = [single_player or f"sim-{seed}-{i}" for i in range(users)]
     existing = {
         p
-        for p, in db.execute("SELECT player FROM profiles WHERE source=?", (SIMULATED,))
+        for (p,) in db.execute(
+            "SELECT player FROM profiles WHERE source=?", (SIMULATED,)
+        )
     }
     if existing.intersection(players):
         raise ValueError("Simulation already exists. Choose a fresh database or seed.")
+    if scenario != "legacy":
+        from src.environment import generate
+
+        return generate(
+            db,
+            catalog,
+            users,
+            attempts,
+            seed,
+            min_skill,
+            max_skill,
+            theme_spread,
+            scenario,
+            distribution,
+            policy,
+            session_length,
+            activity,
+            noise,
+            single_player,
+        )
     start = datetime(2020, 1, 1, tzinfo=timezone.utc)
     for player in players:
         skill = rng.randint(min_skill, max_skill)
@@ -71,6 +102,17 @@ if __name__ == "__main__":
     parser.add_argument("--min-skill", type=int, default=900)
     parser.add_argument("--max-skill", type=int, default=2100)
     parser.add_argument("--theme-spread", type=int, default=200)
+    for key, default in dict(
+        scenario="legacy",
+        distribution="uniform",
+        policy="random",
+        session_length=10,
+        activity="fixed",
+        noise=0.05,
+    ).items():
+        parser.add_argument(
+            "--" + key.replace("_", "-"), default=default, type=type(default)
+        )
     args = vars(parser.parse_args())
     catalog = load_catalog(args.pop("catalog"))
     path = args.pop("db")

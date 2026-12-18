@@ -1,0 +1,62 @@
+{
+  "source": "synthetic history",
+  "model": "simulated-5c64517a7c-42",
+  "platform": "macOS-27.0-arm64-arm-64bit",
+  "python": "3.12.3 (v3.12.3:f6650f9ad7, Apr  9 2024, 08:18:47) [Clang 13.0.0 (clang-1300.0.29.30)]",
+  "catalog": "artifacts/benchmark.parquet",
+  "size": 10000,
+  "repeats": 20,
+  "initial_index_seconds": 2.2042686250060797,
+  "backends": {
+    "sklearn": {
+      "build_seconds": 0.00014037505025044084,
+      "serialized_bytes": 17774829,
+      "matrix_bytes": 2760000,
+      "retrieval_ms": [
+        1.2917705171275884,
+        1.4826121856458485
+      ],
+      "ranking_inclusive_ms": [
+        23.11960401129909,
+        25.532893752097152
+      ],
+      "last_request": {
+        "counts": {
+          "difficulty": 200,
+          "content": 150,
+          "weakness": 100,
+          "explore": 50
+        },
+        "unique": 413,
+        "overlap": 87,
+        "coverage": 0.0413,
+        "ms": 1.2989160022698343
+      }
+    },
+    "faiss": {
+      "build_seconds": 0.02161333302501589,
+      "serialized_bytes": 17774503,
+      "matrix_bytes": 2760000,
+      "retrieval_ms": [
+        0.37952049751766026,
+        0.3957327076932416
+      ],
+      "ranking_inclusive_ms": [
+        22.275083494605497,
+        22.81647292256821
+      ],
+      "last_request": {
+        "counts": {
+          "difficulty": 200,
+          "content": 150,
+          "weakness": 100,
+          "explore": 50
+        },
+        "unique": 413,
+        "overlap": 87,
+        "coverage": 0.0413,
+        "ms": 0.3791660419665277
+      }
+    }
+  }
+}

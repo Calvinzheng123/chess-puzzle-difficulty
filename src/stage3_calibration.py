@@ -24,9 +24,7 @@ class Stage3Result:
     oracle_keep_mask: np.ndarray
 
 
-def _build_residual_features(
-    y_hat_s2: np.ndarray, X: pd.DataFrame
-) -> np.ndarray:
+def _build_residual_features(y_hat_s2: np.ndarray, X: pd.DataFrame) -> np.ndarray:
     """Build [y_hat_s2, y_hat_s2**2, solution_len] (+ structural prior if present)."""
     sol_len = X["solution_len"].to_numpy(dtype=np.float64)
     cols = [

@@ -15,3 +15,15 @@ data/*.csv.zst
 .DS_Store
 data/*.sqlite*
 data/*.parquet
+artifacts/
+*.sqlite*
+*.db
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+playwright-report/
+test-results/
+.ruff_cache/
+mlruns/

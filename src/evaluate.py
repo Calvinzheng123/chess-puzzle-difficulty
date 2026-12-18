@@ -195,7 +195,7 @@ def write_markdown_report(
         "# Chess Puzzle Difficulty Prediction — Experiment Report",
         "",
         "Implementation of the 3-stage stacking pipeline from Liang et al. (FedCSIS 2025), "
-        "*\"A Stacking-Based Ensemble Approach for Predicting Chess Puzzle Difficulty\"*.",
+        '*"A Stacking-Based Ensemble Approach for Predicting Chess Puzzle Difficulty"*.',
         "",
         "## Dataset & Split Summary",
         f"- **Configuration:** {dataset_info.get('configuration', 'unspecified')}",

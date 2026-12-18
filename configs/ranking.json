@@ -1,0 +1,1 @@
+{"weights":{"challenge":0.4,"weakness":0.25,"relevance":0.15,"novelty":0.1,"exploration":0.1},"quotas":[200,150,100,50],"sigma":0.16,"target":0.7,"diversity":0.25,"max_theme":3,"exploration":1,"tolerance":1.0,"intervals":[1,2,5,14,30]}

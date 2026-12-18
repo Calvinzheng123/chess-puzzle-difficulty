@@ -1,0 +1,951 @@
+2. IMPROVE THE USER INTERACTION SIMULATOR
+==================================================
+
+Extend src/simulate.py while preserving backward compatibility.
+
+The current simulator uses static hidden skill, theme offsets,
+random puzzle selection, and Elo-based outcomes.
+
+Implement configurable simulation scenarios:
+
+1. Static Elo baseline.
+2. Theme-specific specialization.
+3. Progressive learning over time.
+4. Session fatigue.
+5. Skill decay and forgetting.
+6. Heterogeneous user behavior.
+
+Support:
+
+- Different starting skill distributions.
+- Different user activity levels.
+- Variable session lengths.
+- Realistic timestamps.
+- Multiple sessions per user.
+- User-specific learning rates.
+- Tactical theme preferences.
+- Different puzzle selection policies.
+- Solve duration.
+- Hint usage.
+- Number of attempts.
+- Changing theme proficiency.
+- Random behavioral noise.
+
+Support simulation of at least:
+
+- 1,000 users.
+- 100,000 interactions.
+- Multiple random seeds.
+
+Keep smaller configurations for rapid development and automated tests.
+
+Make the simulator reproducible.
+
+Store latent simulation parameters separately from model inputs.
+The recommendation models must never receive hidden simulated skill,
+future behavior, or any information unavailable at prediction time.
+
+Do not generate all outcomes using exactly the same formula that the
+downstream model is designed to learn.
+
+Evaluate robustness across different simulation scenarios.
+
+Clearly distinguish synthetic data from real interaction data in
+storage, application displays, experiments, and documentation.
+
+Do not claim simulated results demonstrate real-world learning or
+engagement improvements.
+
+==================================================
+3. POINT-IN-TIME USER FEATURE ENGINEERING
+==================================================
+
+Create a reusable feature engineering module for personalized
+recommendation and solve probability prediction.
+
+Implement user features including:
+
+- Current global Elo.
+- Current theme-specific Elo.
+- Number of historical attempts.
+- Historical success rate.
+- Rolling success rates over 5, 10, and 20 attempts.
+- Rolling average solve time.
+- Recent hint usage.
+- Consecutive successful and unsuccessful attempts.
+- Average difficulty of recently attempted puzzles.
+- Recent rating momentum.
+- Session position.
+- Time since previous interaction.
+- Time since last exposure to each tactical theme.
+- Theme-specific historical success rates.
+- Theme-specific experience.
+- Smoothed estimates for sparse user histories.
+
+Implement puzzle features including:
+
+- Published puzzle rating.
+- Tactical themes.
+- Solution length.
+- Piece count.
+- Material imbalance.
+- Number of legal moves.
+- Tactical complexity.
+- Existing structural and tactical features where available.
+- Optional Stockfish features.
+
+Implement interaction features including:
+
+- Player and puzzle rating difference.
+- Theme-specific skill difference.
+- Historical accuracy on similar puzzles.
+- Content similarity.
+- Difficulty relative to recent performance.
+- Number of previous exposures.
+- Tactical weakness score.
+- Novelty score.
+
+Feature computation must be point-in-time correct.
+
+The feature vector for an interaction at time T must contain only
+information available before time T.
+
+Do not use final profile values to reconstruct historical examples.
+
+Use event replay or equivalent point-in-time feature materialization.
+
+Resolve timestamp ties deterministically.
+
+Implement tests proving that adding future interactions cannot change
+previously computed feature vectors.
+
+Support offline training and online inference using shared feature
+transformation logic.
+
+==================================================
+4. PERSONALIZED SOLVE PROBABILITY MODEL
+==================================================
+
+Create a supervised binary classification pipeline estimating:
+
+P(solved | player, puzzle, historical interactions)
+
+Implement and compare:
+
+1. Global Elo probability baseline.
+2. Theme-specific Elo probability baseline.
+3. Logistic Regression.
+4. XGBoost Classifier.
+
+Use appropriate preprocessing, handling of missing values,
+regularization, and validation-based hyperparameter selection.
+
+Implement probability calibration using sigmoid or isotonic calibration
+where appropriate.
+
+Fit calibration exclusively on held-out validation data or
+out-of-fold training predictions.
+
+Evaluate:
+
+- ROC-AUC.
+- PR-AUC.
+- Log loss.
+- Brier score.
+- Expected calibration error.
+- Reliability diagrams.
+- Calibration by player skill group.
+- Calibration by interaction history length.
+
+Save trained models and their preprocessing pipelines with:
+
+- Model version.
+- Feature schema.
+- Training configuration.
+- Training data source.
+- Dataset fingerprint.
+- Evaluation metrics.
+- Training timestamp.
+
+Make training reproducible and inference available without retraining.
+
+Do not silently train on synthetic data and present the resulting
+model as validated on real users.
+
+==================================================
+5. MULTI-SOURCE CANDIDATE GENERATION
+==================================================
+
+Implement a retrieval and ranking architecture.
+
+Separate candidate generation from personalized scoring.
+
+Candidate Generator A: Difficulty
+
+Retrieve puzzles near the player's estimated skill level.
+
+Support a configurable target solve probability.
+
+Under the Elo model, calculate the target puzzle rating using:
+
+target_rating =
+player_rating + 400 * log10((1 - target_probability)
+                            / target_probability)
+
+For a target probability of 0.70, this is approximately 147 rating
+points below the player's rating.
+
+Candidate Generator B: Content similarity
+
+Create puzzle representations using:
+
+- Multi-hot tactical theme encodings.
+- Standardized structural features.
+- Standardized tactical features.
+
+Create user representations based on historical attempts and
+tactical weaknesses.
+
+Implement cosine similarity retrieval using FAISS with a
+scikit-learn nearest-neighbor fallback.
+
+Handle zero vectors and sparse user histories.
+
+Persist the retrieval index and its puzzle ID mapping.
+
+Candidate Generator C: Tactical weakness retrieval
+
+Retrieve puzzles targeting tactical themes where the player
+demonstrates below-expected performance.
+
+Account for the difficulty of previously attempted puzzles.
+
+Avoid treating every incorrect answer as evidence of a weakness.
+
+Use smoothed estimates and confidence-aware adjustments.
+
+Candidate Generator D: Exploration
+
+Retrieve puzzles from unfamiliar or underrepresented tactical themes.
+
+Use a configurable exploration budget and deterministic seeds
+for reproducible experiments.
+
+Initially support the following configurable candidate quotas:
+
+- Difficulty: 200.
+- Content similarity: 150.
+- Tactical weaknesses: 100.
+- Exploration: 50.
+
+Merge candidate pools, deduplicate puzzles, retain all retrieval
+source information, and remove ineligible puzzles.
+
+Exclude previously completed puzzles except when scheduled for review.
+
+Support small catalogs where quotas cannot be filled.
+
+Report:
+
+- Number of candidates per source.
+- Unique candidate count.
+- Source overlap.
+- Catalog coverage.
+- Retrieval latency.
+- Index construction time.
+- Index memory usage.
+
+Do not scan the full catalog unnecessarily during each recommendation
+request.
+
+Benchmark retrieval strategies using realistic catalog sizes.
+
+==================================================
+6. PERSONALIZED RANKING
+==================================================
+
+Implement a configurable personalized ranking pipeline.
+
+Predict the solve probability for each retrieved candidate using
+the selected classification model.
+
+The default target solve probability should be 0.70.
+
+The objective is to recommend appropriately challenging puzzles
+while supporting tactical improvement and diversity.
+
+Implement a challenge score using distance from the target probability.
+
+For example:
+
+challenge_score = exp(
+    -((predicted_probability - target_probability) ** 2)
+    / (2 * sigma ** 2)
+)
+
+Combine normalized ranking components.
+
+Initial configurable weights:
+
+- Challenge suitability: 0.40.
+- Tactical weakness: 0.25.
+- Content relevance: 0.15.
+- Novelty: 0.10.
+- Exploration: 0.10.
+
+Treat these weights as experimental defaults.
+
+Ensure all components are normalized and interpretable.
+
+Return a structured recommendation object containing:
+
+- Puzzle ID.
+- Puzzle rating.
+- Predicted solve probability.
+- Target solve probability.
+- Recommendation score.
+- Score component breakdown.
+- Candidate retrieval sources.
+- Ranking position.
+- Tactical themes.
+- Model version.
+- Recommendation explanation.
+
+Generate deterministic explanations based on actual ranking signals.
+
+Examples:
+
+- Your recent performance suggests you need more practice with forks.
+- This puzzle is close to your target difficulty.
+- You have not practiced discovered attacks recently.
+
+Do not reveal solution-specific information before a player attempts
+a puzzle unless explicitly requested as a hint.
+
+Separate internal explanations from player-visible explanations.
+
+==================================================
+7. DIVERSITY AND SPACED REPETITION
+==================================================
+
+Implement Maximal Marginal Relevance reranking.
+
+Use puzzle embedding similarity to discourage repetitive
+recommendation lists.
+
+Support:
+
+- Configurable diversity strength.
+- Maximum puzzles per tactical theme.
+- Configurable recommendation list size.
+- Difficulty tolerance.
+- Exploration quotas.
+
+Compare the ranking results before and after diversity reranking.
+
+Implement a spaced repetition scheduler.
+
+Initial review intervals:
+
+- Incorrect attempt: 1 day.
+- Solved with hints: 2 days.
+- Solved independently: 5 days.
+- Repeated successful review: 14 days.
+- Consistently mastered: 30 days.
+
+Make these intervals configurable.
+
+Persist:
+
+- Last reviewed timestamp.
+- Next review timestamp.
+- Consecutive successful reviews.
+- Review count.
+- Previous outcome.
+
+Support separate recommendation modes:
+
+- Adaptive training.
+- Weakness practice.
+- Review due puzzles.
+- Challenge mode.
+- Exploration mode.
+
+Prevent a recommendation session from being overwhelmed by review
+items unless the player explicitly selects review mode.
+
+==================================================
+8. OFFLINE RECOMMENDATION EVALUATION
+==================================================
+
+Create a rigorous chronological evaluation framework.
+
+Use earlier interactions for training, subsequent interactions for
+validation, and later interactions for testing.
+
+Ensure model fitting, preprocessing, feature computation, calibration,
+and retrieval representations respect temporal boundaries.
+
+Include separate experiments for:
+
+- Returning users.
+- Cold-start users.
+- Cold-start puzzles.
+- Low-activity players.
+- High-activity players.
+- Different skill groups.
+- Different simulation environments.
+
+Compare:
+
+1. Random eligible recommendations.
+2. Existing rating-proximity baseline.
+3. Target-aware Elo baseline.
+4. Existing history-based baseline.
+5. Content-based recommendations.
+6. Personalized solve probability ranking.
+7. Hybrid ranking.
+8. Hybrid ranking with MMR.
+
+Measure:
+
+Predictive metrics:
+- ROC-AUC.
+- Log loss.
+- Brier score.
+- Expected calibration error.
+
+Recommendation metrics:
+- Catalog coverage.
+- Intra-list diversity.
+- Novelty.
+- Theme coverage.
+- Target solve-rate deviation.
+- Recommendation latency.
+- Candidate generation latency.
+
+Use Recall@10, Precision@10, NDCG@10, and MRR only when
+appropriate relevance labels are genuinely available.
+
+Do not interpret unobserved interactions as confirmed dislikes.
+
+Do not evaluate recommendation quality exclusively using the same
+model that generated the recommendations.
+
+Separate predictive evaluation on observed interactions from
+policy evaluation under simulation.
+
+For simulated recommendation policy evaluation, use an independent
+environment that generates outcomes after recommendations are made.
+
+Use matched initial simulated user profiles across policies.
+
+Implement ablation experiments removing:
+
+- Theme-specific skill.
+- Historical performance features.
+- Tactical features.
+- Content similarity.
+- Weakness scoring.
+- Diversity reranking.
+- Spaced repetition.
+
+Run multiple random seeds where computationally feasible.
+
+Report confidence intervals using player-level bootstrap resampling
+where appropriate.
+
+Generate publication-quality plots and Markdown experiment reports.
+
+Save raw experiment metrics in CSV or JSON for reproducibility.
+
+All reports must clearly state dataset source, sample size,
+experimental configuration, random seeds, and limitations.
+
+==================================================
+9. STRENGTHEN EXISTING DIFFICULTY EXPERIMENTS
+==================================================
+
+Preserve the existing original, tactical, and Stockfish results.
+
+Create an experiment runner that compares:
+
+- Original 12 features.
+- Tactical 31 features.
+- Tactical plus Stockfish 39 features.
+
+Compare:
+
+- Global XGBoost.
+- Stage 2 stacking.
+- Stage 3 residual correction.
+
+Use identical puzzle IDs and splits for matched comparisons.
+
+Run multiple random seeds where feasible.
+
+Include:
+
+- RMSE.
+- MAE.
+- R-squared.
+- Training time.
+- Prediction latency.
+- Per-rating-band performance.
+- Confidence intervals.
+
+Implement SHAP feature importance for the XGBoost difficulty model
+and personalized solve probability model.
+
+Generate:
+
+- Global feature importance.
+- SHAP summary plots.
+- Selected feature dependence plots.
+- Example local prediction explanations.
+
+Investigate whether engineered tactical features provide more
+predictive value than additional model complexity.
+
+Treat Stockfish experiments as optional when the engine is unavailable.
+
+Do not overwrite existing experiment reports.
+
+==================================================
+10. FASTAPI BACKEND
+==================================================
+
+Build a FastAPI backend using the existing Python implementation.
+
+Use SQLite for transactional storage and DuckDB/Parquet for analytics.
+
+Extend existing schemas through backward-compatible migrations.
+
+Support endpoints equivalent to:
+
+GET /health
+POST /users
+GET /users/{user_id}/profile
+GET /users/{user_id}/statistics
+GET /users/{user_id}/recommendations
+GET /users/{user_id}/reviews
+POST /sessions
+POST /attempts
+POST /attempts/{attempt_id}/moves
+POST /attempts/{attempt_id}/hints
+GET /attempts/{attempt_id}/review
+GET /models/metrics
+
+Use Pydantic schemas and explicit response models.
+
+Record recommendation impressions separately from actual attempts.
+
+Persist:
+
+- Recommendation ID.
+- User ID.
+- Puzzle ID.
+- Session ID.
+- Timestamp.
+- Model version.
+- Ranking position.
+- Candidate sources.
+- Recommendation score.
+- Predicted solve probability.
+- Actual outcome when observed.
+
+Validate all chess moves server-side using python-chess.
+
+For Lichess puzzles, apply the first move from Moves before
+presenting the starting board.
+
+Automatically execute the opponent's response after a correct move.
+
+Handle promotions, castling, en passant, and terminal positions.
+
+Handle alternative valid mating moves appropriately where possible.
+Document limitations of validating against a recorded solution.
+
+Do not expose the complete solution through player-facing responses
+before the attempt is finished.
+
+Ensure completed attempts cannot produce duplicate Elo updates.
+
+Support transaction-safe persistence and idempotent submissions.
+
+Keep real and simulated profiles isolated.
+
+Implement structured logging and useful error messages.
+
+Keep the default application local-only unless explicitly configured
+otherwise.
+
+==================================================
+11. REACT AND TYPESCRIPT FRONTEND
+==================================================
+
+Build a polished interactive web application using:
+
+- React.
+- TypeScript.
+- Vite.
+- Tailwind CSS.
+- react-chessboard or an equivalent maintained chessboard library.
+- chess.js for client-side board interaction where appropriate.
+- Recharts or an equivalent visualization library.
+- Lucide icons.
+
+Use FastAPI for the backend.
+
+The product name is ChessSense.
+
+DESIGN DIRECTION
+
+Build a premium, minimal chess training application with a dark
+visual theme.
+
+Suggested palette:
+
+- Background: #0B0F14
+- Sidebar: #10151C
+- Cards: #151B23
+- Borders: #273140
+- Primary accent: #22C55E
+- Secondary accent: #60A5FA
+- Primary text: #F3F4F6
+- Secondary text: #9CA3AF
+
+Use clean typography such as Inter or Geist.
+
+Prioritize readability, spacing, restrained styling, and a large
+interactive chessboard.
+
+Avoid excessive gradients, decorative badges, unnecessary cards,
+oversized headings, generic AI-generated landing pages, and excessive
+marketing language.
+
+The application should open directly into a usable training experience.
+
+Implement responsive layouts for desktop and mobile.
+
+PAGE 1: TRAINING
+
+Create a sidebar containing:
+
+- ChessSense logo.
+- Train.
+- Dashboard.
+- Review.
+- Recommendations.
+- Model Insights.
+- Settings.
+
+Main area:
+
+- Large interactive chessboard.
+- Board orientation matching the solver.
+- Drag-and-drop moves.
+- Click-to-move controls.
+- Legal move highlighting.
+- Last move highlighting.
+- Move animation.
+- Puzzle completion feedback.
+- Correct and incorrect move feedback.
+
+Right panel:
+
+- Current player rating.
+- Session progress.
+- Current puzzle difficulty when enabled.
+- Timer.
+- Predicted solve probability when enabled.
+- Hint button.
+- Skip button.
+- Next puzzle button.
+- Recommendation explanation without solution spoilers.
+
+After puzzle completion show:
+
+- Actual puzzle rating.
+- Solution replay.
+- Rating change.
+- Solve duration.
+- Tactical themes.
+- Explanation of the recommendation.
+- Scheduled review date if applicable.
+
+PAGE 2: PLAYER DASHBOARD
+
+Include:
+
+- Current rating.
+- Rating history.
+- Puzzle attempts.
+- Success rate.
+- Average solve time.
+- Current streak.
+- Performance by tactical theme.
+- Tactical strength and weakness chart.
+- Performance by difficulty range.
+- Practice activity heatmap.
+- Recent puzzle history.
+
+Use actual stored player interactions.
+
+Provide useful empty states for new users.
+
+PAGE 3: REVIEW
+
+Include:
+
+- Due puzzles.
+- Upcoming reviews.
+- Previously failed puzzles.
+- Review history.
+- Review completion progress.
+- Start review session.
+
+PAGE 4: RECOMMENDATION EXPLORER
+
+Display an inspectable list of recommendations.
+
+Include:
+
+- Puzzle ID.
+- Rating.
+- Predicted success probability.
+- Ranking score.
+- Candidate source.
+- Recommendation reason.
+- Score breakdown.
+- Algorithm selector.
+
+Allow comparison between:
+
+- Rating baseline.
+- History baseline.
+- Target-aware Elo.
+- Personalized ranking.
+- Hybrid ranking.
+- Hybrid ranking with MMR.
+
+Make the explorer a separate analysis mode so it does not spoil
+normal training sessions.
+
+PAGE 5: MODEL INSIGHTS
+
+Display verified experiment results.
+
+Include:
+
+- Difficulty prediction model comparisons.
+- Solve probability model comparisons.
+- Calibration curves.
+- SHAP feature importance.
+- Recommendation diversity.
+- Catalog coverage.
+- Latency benchmarks.
+- Ablation results.
+
+Do not hardcode invented values.
+
+Read results from generated experiment artifacts.
+
+Distinguish real and simulated results prominently.
+
+PAGE 6: SETTINGS
+
+Support:
+
+- Player profile selection.
+- Starting rating.
+- Target solve probability.
+- Training mode.
+- Recommendation diversity.
+- Exploration strength.
+- Spaced repetition preferences.
+- Demo mode.
+- Real practice mode.
+
+Provide a clearly labeled synthetic demo profile that allows
+recruiters to explore the application immediately.
+
+Do not mix demo activity with real practice history.
+
+==================================================
+12. EXPERIMENT TRACKING AND ENGINEERING
+==================================================
+
+Add optional local MLflow experiment tracking.
+
+Track:
+
+- Dataset versions.
+- Feature configurations.
+- Hyperparameters.
+- Model artifacts.
+- Predictive metrics.
+- Recommendation metrics.
+- Training duration.
+- Inference latency.
+
+Provide a lightweight file-based tracking fallback so MLflow is
+not required for ordinary application use.
+
+Add:
+
+- Dockerfile for the backend.
+- Dockerfile for the frontend.
+- Docker Compose.
+- GitHub Actions for backend tests and frontend builds.
+- Ruff formatting and linting.
+- Environment configuration examples.
+- Model artifact versioning.
+- Structured logging.
+- Dependency management.
+- Reproducible configuration files.
+
+Do not introduce Kubernetes, Kafka, Spark, Airflow, paid APIs,
+cloud dependencies, or unnecessary microservices.
+
+The application should run locally on a typical CPU-based laptop.
+
+==================================================
+13. TESTING AND QUALITY ASSURANCE
+==================================================
+
+Preserve all existing tests and add automated tests for:
+
+- Synthetic data reproducibility.
+- Temporal feature correctness.
+- Future interaction leakage prevention.
+- Elo probability calculations.
+- Theme-specific skill estimation.
+- Cold-start behavior.
+- Candidate generation.
+- Retrieval fallback.
+- Candidate deduplication.
+- Ranking score normalization.
+- Target solve probability.
+- MMR diversity.
+- Spaced repetition scheduling.
+- Model serialization and loading.
+- Chronological splits.
+- Recommendation impression logging.
+- Legal and illegal moves.
+- Puzzle completion.
+- Duplicate submission prevention.
+- SQLite migrations.
+- API responses.
+- Real and simulated data isolation.
+
+Add frontend tests for critical user flows.
+
+Run the backend tests, frontend type checking, production build,
+and available browser-based integration tests.
+
+Where browser automation is available, verify:
+
+1. Creating a player profile.
+2. Requesting a recommendation.
+3. Playing a puzzle.
+4. Submitting a correct move.
+5. Submitting an incorrect move.
+6. Completing a puzzle.
+7. Observing updated statistics.
+8. Viewing due reviews.
+9. Switching between recommendation algorithms.
+
+Inspect the frontend at desktop and mobile viewport sizes.
+Fix visual overflow, broken controls, and layout issues.
+
+Do not mark tests as passing unless actually executed.
+
+==================================================
+14. DEVELOPER EXPERIENCE
+==================================================
+
+Create convenient commands equivalent to:
+
+make install
+make data
+make simulate
+make train
+make evaluate
+make benchmark
+make test
+make lint
+make api
+make frontend
+make demo
+
+The demo command should provide a functional local experience
+using a small fixture dataset or an existing cached dataset.
+
+Include a lightweight demo mode that does not require downloading
+the entire Lichess database or training expensive models.
+
+Use documented baseline fallbacks when trained artifacts are missing.
+
+Provide configuration files for:
+
+- Development.
+- Standard experiments.
+- Larger experiments.
+- Simulation scenarios.
+- Recommendation scoring weights.
+
+Exclude generated databases, large datasets, model binaries,
+environment files, and dependency directories from Git.
+
+==================================================
+15. DOCUMENTATION AND PORTFOLIO QUALITY
+==================================================
+
+Rewrite the README into a professional ML engineering project README.
+
+Include:
+
+- Project overview.
+- Product screenshots from the actual application.
+- Technical problem statement.
+- Recommendation system architecture diagram using Mermaid.
+- Data pipeline diagram.
+- Installation and quick start.
+- Dataset attribution and licensing.
+- User modeling.
+- Candidate generation.
+- Personalized ranking.
+- Diversity reranking.
+- Spaced repetition.
+- Evaluation methodology.
+- Verified experiment results.
+- Model explainability.
+- API documentation.
+- Limitations.
+- Future work.
+
+Create or update:
+
+docs/architecture.md
+docs/data_dictionary.md
+docs/recommendation_system.md
+docs/experiments.md
+docs/evaluation.md
+docs/model_card.md
+IMPLEMENTATION_PLAN.md
+
+Explain important engineering tradeoffs.
+
+Document the distinction between:
+
+- Puzzle difficulty prediction.
+- Individual solve probability prediction.
+- Personalized recommendation quality.
+- Real-world educational effectiveness.
+
+Do not imply these are interchangeable.
+
+Include actual measured results only.
+
+==================================================

@@ -27,6 +27,8 @@ MOTIFS = frozenset(
 class Puzzle:
     rating: int
     motifs: frozenset[str]
+    fen: str = ""
+    moves: str = ""
 
 
 def load_catalog(path: Path) -> dict[str, Puzzle]:
@@ -34,26 +36,38 @@ def load_catalog(path: Path) -> dict[str, Puzzle]:
     if path.suffix == ".parquet":
         with duckdb.connect() as db:
             rows = db.execute(
-                "SELECT PuzzleId, Rating, Themes FROM read_parquet(?)", [str(path)]
+                "SELECT PuzzleId, Rating, Themes, FEN, Moves FROM read_parquet(?)",
+                [str(path)],
             )
             return _catalog(rows.fetchall())
     with path.open(encoding="utf-8-sig", newline="") as source:
         rows = csv.DictReader(source)
         if not {"PuzzleId", "Rating", "Themes"}.issubset(rows.fieldnames or []):
             raise ValueError("Catalog needs PuzzleId, Rating and Themes columns")
-        return _catalog((r["PuzzleId"], r["Rating"], r["Themes"]) for r in rows)
+        return _catalog(
+            (
+                r["PuzzleId"],
+                r["Rating"],
+                r["Themes"],
+                r.get("FEN", ""),
+                r.get("Moves", ""),
+            )
+            for r in rows
+        )
 
 
 def _catalog(rows):
     catalog = {}
-    for i, (pid, rating, tags) in enumerate(rows, 2):
+    for i, (pid, rating, tags, fen, moves) in enumerate(rows, 2):
         pid = (pid or "").strip()
         if not pid.isascii() or not pid.isalnum() or pid in catalog:
             raise ValueError(f"Invalid or repeated PuzzleId on line {i}")
         rating = int(rating or "0")
         if rating <= 0:
             raise ValueError(f"Invalid rating on line {i}")
-        catalog[pid] = Puzzle(rating, MOTIFS.intersection((tags or "").split()))
+        catalog[pid] = Puzzle(
+            rating, MOTIFS.intersection((tags or "").split()), fen, moves
+        )
     return catalog
 
 
