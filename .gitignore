@@ -13,3 +13,5 @@ data/*.csv.zst
 # Local tool / OS artifacts
 .github/modernize/
 .DS_Store
+data/*.sqlite*
+data/*.parquet

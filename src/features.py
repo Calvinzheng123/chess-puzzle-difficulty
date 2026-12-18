@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 from src.data import LEAKY_COLUMNS
+from src.tactics import SolutionStats, TACTICAL_FEATURE_NAMES
 
 PIECE_VALUES: Dict[chess.PieceType, int] = {
     chess.PAWN: 1,
@@ -77,17 +78,26 @@ def _parse_moves(board: chess.Board, move_str: str) -> List[chess.Move]:
     return moves
 
 
-def extract_puzzle_structural_features(fen: str, move_str: str) -> Dict[str, float]:
+class InvalidPuzzle(ValueError):
+    """A malformed position or an illegal or incomplete line."""
+
+
+def extract_puzzle_structural_features(
+    fen: str, move_str: str, *, tactical=True, engine=None
+) -> Dict[str, float]:
     """Extract structural features after pushing Moves[0] onto the FEN board.
 
     In Lichess/FedCSIS puzzles, Moves[0] is the opponent's blunder leading into
     the puzzle; starting-position features must be computed strictly after
     pushing Moves[0].
     """
-    board = chess.Board(fen)
-    moves = _parse_moves(board, move_str)
+    try:
+        board = chess.Board(fen)
+        moves = _parse_moves(board, move_str)
+    except ValueError as exc:
+        raise InvalidPuzzle(str(exc)) from exc
     if len(moves) < 2:
-        raise ValueError(
+        raise InvalidPuzzle(
             f"Puzzle requires at least 2 moves (blunder + 1 solver move), got {len(moves)}"
         )
 
@@ -112,18 +122,31 @@ def extract_puzzle_structural_features(fen: str, move_str: str) -> Dict[str, flo
     min_mat_diff = initial_mat_diff
     queen_sac = False
 
+    stats = SolutionStats(board) if tactical else None
+    engine_rows = []
     for move in solution_moves:
-        if board.is_capture(move):
+        solver_turn = board.turn == solver_color
+        capture = board.is_capture(move)
+        if stats:
+            stats.before_move(board, solver_turn)
+            castling = board.is_castling(move)
+        if engine is not None and solver_turn:
+            engine_rows.append(engine.analyze(board, move))
+        if capture:
             n_captures += 1
         if move.promotion is not None:
             has_promotion = 1.0
         board.push(move)
+        if stats and solver_turn:
+            stats.after_solver_move(board, move, capture, castling)
         if board.is_check():
             n_checks += 1
         curr_mat_diff = _material_diff(board, solver_color)
         if curr_mat_diff < min_mat_diff:
             min_mat_diff = curr_mat_diff
-        curr_solver_queens = chess.popcount(board.pieces_mask(chess.QUEEN, solver_color))
+        curr_solver_queens = chess.popcount(
+            board.pieces_mask(chess.QUEEN, solver_color)
+        )
         if curr_solver_queens < initial_solver_queens:
             queen_sac = True
 
@@ -131,6 +154,8 @@ def extract_puzzle_structural_features(fen: str, move_str: str) -> Dict[str, flo
     queen_sac_or_material_swing = max(mat_drop, 9.0) if queen_sac else mat_drop
 
     return {
+        **(stats.finish() if stats else {}),
+        **(engine.summarize(engine_rows) if engine is not None else {}),
         "solution_len": float(solution_len),
         "total_plies": float(total_plies),
         "side_to_move": side_to_move,
@@ -200,6 +225,9 @@ def extract_success_prob_features(
 
 def build_feature_matrix(
     df: pd.DataFrame,
+    *,
+    tactical=True,
+    engine=None,
 ) -> Tuple[pd.DataFrame, np.ndarray, pd.Series]:
     """Extract numeric feature matrix X, target array y, and valid row mask.
 
@@ -213,17 +241,26 @@ def build_feature_matrix(
     moves_list = df[move_col].tolist()
     for idx, (fen, move_str) in enumerate(zip(fens, moves_list)):
         try:
-            feats = extract_puzzle_structural_features(fen, move_str)
+            feats = extract_puzzle_structural_features(
+                fen, move_str, tactical=tactical, engine=engine
+            )
             records.append(feats)
             valid_indices.append(idx)
-        except Exception:
+        except InvalidPuzzle:
             continue
 
     if not records:
-        raise RuntimeError("No valid puzzles remained after structural feature parsing.")
+        raise RuntimeError(
+            "No valid puzzles remained after structural feature parsing."
+        )
 
     valid_df = df.iloc[valid_indices].reset_index(drop=True)
-    X = pd.DataFrame(records, columns=list(STRUCTURAL_FEATURE_NAMES))
+    columns = list(STRUCTURAL_FEATURE_NAMES)
+    if tactical:
+        columns.extend(TACTICAL_FEATURE_NAMES)
+    if engine is not None:
+        columns.extend(engine.feature_names)
+    X = pd.DataFrame(records, columns=columns)
 
     prob_cols = detect_success_prob_columns(valid_df)
     if prob_cols:

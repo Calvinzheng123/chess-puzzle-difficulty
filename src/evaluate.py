@@ -198,6 +198,7 @@ def write_markdown_report(
         "*\"A Stacking-Based Ensemble Approach for Predicting Chess Puzzle Difficulty\"*.",
         "",
         "## Dataset & Split Summary",
+        f"- **Configuration:** {dataset_info.get('configuration', 'unspecified')}",
         f"- **Total valid puzzles:** {dataset_info['n_total']:,}",
         f"- **Splits (70% / 15% / 15% stratified):** "
         f"Train = {dataset_info['n_train']:,}, "

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 import os
 import time
 from pathlib import Path
@@ -13,6 +14,7 @@ import numpy as np
 os.environ.setdefault("MPLCONFIGDIR", "/tmp/matplotlib-cache")
 
 from src.data import load_puzzle_dataframe, split_train_cal_test
+from src.engine_features import stockfish
 from src.evaluate import (
     compute_metrics,
     compute_per_band_breakdown,
@@ -57,9 +59,19 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--results-dir",
         type=str,
-        default="results",
-        help="Directory to write report.md and plots (default: results).",
+        default=None,
+        help="Directory to write report.md and plots (default: results/<features>).",
     )
+    parser.add_argument(
+        "--features",
+        choices=["original", "tactical", "engine"],
+        default="tactical",
+        help="Engine includes all tactical features.",
+    )
+    parser.add_argument(
+        "--stockfish", default="stockfish", help="Stockfish executable path"
+    )
+    parser.add_argument("--depth", type=int, default=6, help="Stockfish search depth")
     return parser.parse_args()
 
 
@@ -77,7 +89,19 @@ def main() -> None:
     print(f"      Loaded {len(df):,} rows.")
 
     print("[2/6] Extracting chess structural features via python-chess...")
-    X, y, _ = build_feature_matrix(df)
+    context = (
+        stockfish(args.stockfish, args.depth, Path(args.data_dir) / "stockfish.sqlite")
+        if args.features == "engine"
+        else nullcontext()
+    )
+    with context as engine:
+        X, y, _ = build_feature_matrix(
+            df, tactical=args.features != "original", engine=engine
+        )
+        if engine:
+            print(
+                f"      {engine.name} depth {args.depth}, {engine.searches} new searches"
+            )
     print(f"      Extracted {X.shape[1]} features across {len(X):,} valid puzzles.")
 
     X_train, X_cal, X_test, y_train, y_cal, y_test = split_train_cal_test(
@@ -88,7 +112,9 @@ def main() -> None:
     )
 
     print("[3/6] Training Global XGBoost Baseline...")
-    y_pred_baseline = train_global_xgb_baseline(X_train, y_train, X_test, seed=args.seed)
+    y_pred_baseline = train_global_xgb_baseline(
+        X_train, y_train, X_test, seed=args.seed
+    )
 
     print("[4/6] Training Stage 1: 4 Elo-banded MLPs (5-fold strict OOF)...")
     s1 = train_stage1_banded_models(
@@ -100,7 +126,9 @@ def main() -> None:
         seed=args.seed,
     )
 
-    print("[5/6] Training Stage 2: Hybrid Feature-Level Stacking (Ridge + XGB + MLP)...")
+    print(
+        "[5/6] Training Stage 2: Hybrid Feature-Level Stacking (Ridge + XGB + MLP)..."
+    )
     s2 = train_stage2_stacking(
         X_train=X_train,
         y_train=y_train,
@@ -153,7 +181,9 @@ def main() -> None:
     ]
     band_rows = compute_per_band_breakdown(y_test, y_pred_baseline, s3.test_preds)
 
-    results_dir = Path(args.results_dir)
+    results_dir = (
+        Path(args.results_dir) if args.results_dir else Path("results") / args.features
+    )
     plot_path = save_diagnostic_plot(
         y_test=y_test,
         y_baseline=y_pred_baseline,
@@ -164,6 +194,8 @@ def main() -> None:
     report_path = write_markdown_report(
         report_path=results_dir / "report.md",
         dataset_info={
+            "configuration": f"{args.features}, seed {args.seed}"
+            + (f", {engine.name} depth {args.depth}" if engine else ""),
             "n_total": len(X),
             "n_train": len(X_train),
             "n_cal": len(X_cal),
