@@ -1,0 +1,1 @@
+{"quick":6,"standard":11,"deep":16,"screen":5,"multipv":3,"thresholds":[0.07,0.15,0.30],"pressure_seconds":30,"tolerance_cp":45,"half_life_days":120,"otb_multiplier":1.8,"min_training_depth":10}

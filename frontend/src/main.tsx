@@ -1,5 +1,10 @@
+import { Calculation } from "./Calculation";
+import { Tactical } from "./Tactical";
+import { MyGames } from "./MyGames";
 import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
+import { Accounts } from "./Accounts";
+import { Link2 } from "lucide-react";
 import { Chess, type Square } from "chess.js";
 import { Chessboard } from "react-chessboard";
 import {
@@ -45,6 +50,10 @@ const pages = [
   "Recommendations",
   "Model Insights",
   "Settings",
+  "Connected Accounts",
+  "My Games",
+  "Tactical Profile",
+  "Calculation",
 ];
 const icons = [
   Target,
@@ -53,6 +62,10 @@ const icons = [
   Compass,
   ChartNoAxesCombined,
   Settings2,
+  Link2,
+  History,
+  Target,
+  Compass,
 ];
 function Timer({ start }: { start: string }) {
   const [time, set] = useState(Date.now);
@@ -97,6 +110,7 @@ function App() {
         "&" +
         new URLSearchParams({
           session: sid,
+          objective: s.objective || "balanced",
           algorithm,
           mode: analysis ? "adaptive" : s.mode,
           target: String(s.target),
@@ -104,8 +118,13 @@ function App() {
           exploration: String(s.exploration),
           spaced: String(s.spaced),
           analysis: String(analysis),
+          dynamic: String(!s.batch),
         }),
     );
+  useEffect(() => {
+    if (g && page === 0 && g.status === "playing")
+      api("/attempts/" + g.id + "/display", {}).catch((e) => fail(e.message));
+  }, [g?.id, page]);
   const queue = useRef<Rec[]>([]);
   async function next(sid = session) {
     wait(true);
@@ -177,7 +196,8 @@ function App() {
       if (res.status !== "playing") {
         const review = await api<Result>("/attempts/" + g.id + "/review");
         finish(review);
-        track((p) => [...p, res.status === "solved"]);
+        if (res.status !== "skipped")
+          track((p) => [...p, res.status === "solved"]);
         await refresh();
       }
     } catch (e) {
@@ -448,8 +468,11 @@ function App() {
                     {result ? (
                       <>
                         <p>
+                          {result.connection && (
+                            <span>{result.connection} · </span>
+                          )}
                           {result.themes.join(" · ")} · Review{" "}
-                          {date(result.due)}
+                          {result.due ? date(result.due) : "not scheduled"}
                         </p>
                         <div className="line">
                           <button
@@ -526,6 +549,41 @@ function App() {
             )}
             {page === 3 && <Explorer get={get} />}
             {page === 4 && <Insights />}
+            {page === 9 && (
+              <Calculation
+                key={s.player + s.source}
+                player={s.player}
+                source={s.source}
+              />
+            )}
+            {page === 8 &&
+              (s.source === "real" ? (
+                <Tactical
+                  key={s.player}
+                  root={"/history/" + s.player}
+                  start={(mode, objective) => apply({ ...s, mode, objective })}
+                />
+              ) : (
+                <article>Create a real profile in Settings first.</article>
+              ))}
+            {page === 7 &&
+              (s.source === "real" ? (
+                <MyGames
+                  key={s.player}
+                  root={"/history/" + s.player + "/games"}
+                />
+              ) : (
+                <article>Create a real profile in Settings first.</article>
+              ))}
+            {page === 6 &&
+              (s.source === "real" ? (
+                <Accounts key={s.player} root={"/history/" + s.player} />
+              ) : (
+                <article>
+                  Create a real profile in Settings to import personal games.
+                  Demo activity stays separate.
+                </article>
+              ))}
             {page === 5 && <Preferences config={s} apply={apply} />}
           </section>
         )}

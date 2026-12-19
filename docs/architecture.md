@@ -12,7 +12,7 @@ The application precomputes static features and builds an index on startup. A sa
 
 1. A profile and session scope all queries to a source. The recommendation service reconstructs user state from completed events, generates a slate and stores each returned item as an impression. A delivered slate is not proof of a screen view.
 2. A unique impression creates at most one game. The server plays the setup move and returns a FEN. Only legal client UCI moves are accepted. On a correct move it plays the recorded reply. A legal off-line move ends the attempt unless it immediately checkmates. Other equivalent winning lines require engine adjudication and are unsupported.
-3. POST moves and hints require request_id and the current ply. Retry exactly the same action with the same key. A SQLite immediate transaction serializes actions. Results, Elo updates, impression outcomes, scheduling and the cached response commit together. Stale new actions receive 409. An invalid move receives 422. A hint reveals the source square. Skips count as unsuccessful.
+3. POST moves and hints require request_id and the current ply. Retry exactly the same action with the same key. A SQLite immediate transaction serializes actions. Results, Elo updates, impression outcomes, scheduling and the cached response commit together. Stale new actions receive 409. An invalid move receives 422. A hint reveals the source square. Skips record a separate event and leave skill, review scheduling and solve labels unchanged. Older stored outcomes are preserved.
 4. After completion the review endpoint provides the recorded variation and each FEN, even for an alternative mate. The training queue refreshes after a slate. A new mode starts another session.
 
 ## API reference
@@ -34,4 +34,28 @@ Inspect the interactive schemas at /api/docs in the demo or /docs on the separat
 ## Limits
 
 Single trusted machine, named profiles without authentication, one SQLite writer, no public exposure. Profile and game IDs are not access controls. An open tab may hold a stale slate if another tab is active. Analytics reads scale with player history. Large installations would need a snapshot strategy. Do not load joblib files from untrusted sources.
+
+
+## Local extension
+
+```mermaid
+flowchart LR
+    P[Completed PGN] --> I[Validation and deduplication]
+    A[Public game exports] --> I
+    I --> G[(Historical games)]
+    G --> S[Local Stockfish]
+    S --> E[Turn evidence]
+    E --> M[Mixed practice]
+    E --> H[As-of profile]
+    L[OAuth puzzle history] --> H
+    T[Native outcomes] --> H
+    H --> C[Candidate generation]
+    E --> V[Geometry and motifs]
+    V --> C
+    C --> R[Normalized ranking and MMR]
+    R --> D[Display events]
+    D --> T
+```
+
+The single-process API registers imports, game review and calculation routes alongside native training. See /api/docs under the built demo for the complete schema. Dynamic training requests one new item at a time, excludes prior displays in the session and uses up to five recent items for diversity. Explorer requests are separate. Background jobs commit incrementally and become interrupted on process restart. Resume from Connected Accounts or My Games. Only persisted completed games and server-selected training items are eligible for engine searches.
 

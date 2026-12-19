@@ -1,5 +1,7 @@
 export type Profile = { player: string; source: string; rating: number };
 export type Settings = Profile & {
+  objective?: string;
+  batch?: boolean;
   target: number;
   mode: string;
   diversity: number;
@@ -34,6 +36,7 @@ export type Rec = {
   };
 };
 export type Result = {
+  connection?: string;
   rating: number;
   themes: string[];
   frames: string[];

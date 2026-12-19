@@ -32,9 +32,9 @@ lint:
 	.venv/bin/ruff check src app tests run_experiment.py
 	.venv/bin/ruff format --check src app tests run_experiment.py
 api:
-	$(PY) -m uvicorn app.api:create_app --factory --host 127.0.0.1 --port 8000
+	$(PY) -m uvicorn app.api:create_app --factory --no-access-log --host 127.0.0.1 --port 8000
 frontend:
 	npm run dev --prefix frontend -- --host 127.0.0.1
 demo:
 	npm run build --prefix frontend
-	$(PY) -m uvicorn app.demo:create_demo --factory --host 127.0.0.1 --port 5173
+	$(PY) -m uvicorn app.demo:create_demo --factory --no-access-log --host 127.0.0.1 --port 5173

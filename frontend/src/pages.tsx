@@ -384,6 +384,14 @@ export function Preferences({
           />
         </label>
       ))}
+      <label>
+        Batch ranking (baseline)
+        <input
+          type="checkbox"
+          checked={!!s.batch}
+          onChange={(e) => set({ ...s, batch: e.target.checked })}
+        />
+      </label>
       {(["spaced", "showRating", "showProb"] as const).map((k, i) => (
         <label key={k}>
           {

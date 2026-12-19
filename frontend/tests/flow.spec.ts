@@ -11,11 +11,11 @@ test("practice and analysis", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("Find the best move")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: "../docs/training.png" });
+  await page.screenshot({ path: "test-results/training.png" });
   const nav = (text: string) => page.locator("nav").getByText(text).click();
   await nav("Dashboard");
   await page.waitForTimeout(600);
-  await page.screenshot({ path: "../docs/dashboard.png" });
+  await page.screenshot({ path: "test-results/dashboard.png" });
   await nav("Review");
   await expect(page.getByText("Due now")).toBeVisible();
   await page.getByText("Start review").click();
@@ -81,7 +81,7 @@ test("mobile", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByText("Find the best move")).toBeVisible();
-  await page.screenshot({ path: "../docs/mobile.png" });
+  await page.screenshot({ path: "test-results/mobile.png" });
   for (const name of [
     "Dashboard",
     "Review",
@@ -96,4 +96,66 @@ test("mobile", async ({ page }) => {
       await page.evaluate(() => document.body.scrollWidth),
     ).toBeLessThanOrEqual(390);
   }
+});
+
+test("completed history and blind calculation", async ({ page }) => {
+  await page.goto("/");
+  const nav = (name: string) =>
+    page.locator("nav").getByText(name, { exact: true }).click();
+  await nav("Settings");
+  await page.getByLabel("Profile", { exact: true }).selectOption("new");
+  await page.getByLabel("Player name").fill("Archive");
+  await page.getByText("Save & train").click();
+  await expect(page.locator("header")).toContainText("Real practice");
+  await nav("Connected Accounts");
+  await page
+    .getByPlaceholder(/Drop a PGN/)
+    .fill(
+      '[White "Sample"]\n[Black "Other"]\n[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1',
+    );
+  await page.getByLabel("My color").selectOption("White");
+  const response = page.waitForResponse((r) => r.url().endsWith("/pgn"));
+  await page.getByText("Import PGN").click();
+  expect((await (await response).json()).imported).toBe(1);
+  await nav("My Games");
+  await page.getByRole("button", { name: /Sample/ }).click();
+  await page.getByText("Next move").click();
+  await expect(page.getByText(/1\/4/)).toBeVisible();
+  if (process.env.TEST_ENGINE) {
+    await page.getByText("Analyze with Stockfish").click();
+    await page.getByRole("button", { name: /g4 · blunder/ }).click();
+    await page.screenshot({ path: "test-results/history.png" });
+  }
+  await nav("Tactical Profile");
+  await expect(page.getByText("Daily practice plan")).toBeVisible();
+  await page.getByText("Train objective").click();
+  await expect(
+    page.getByText("Find the best move", { exact: true }),
+  ).toBeVisible();
+  await nav("Calculation");
+  const start = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/calculations/Archive") &&
+      r.request().method() === "POST",
+  );
+  await page.getByText("Start calculation").click();
+  const fen = (await (await start).json()).fen;
+  const chess = new Chess(fen);
+  const puzzle = lines.find((r) => {
+    let b = new Chess(r[1]);
+    b.move(r[2].split(" ")[0]);
+    return b.fen() === chess.fen();
+  })!;
+  const san = puzzle[2]
+    .split(" ")
+    .slice(1)
+    .map((m) => chess.move(m).san);
+  await page.getByLabel("SAN variation").fill(san.join(" "));
+  await page.screenshot({ path: "test-results/calculation.png" });
+  await page.getByText("Submit variation").click();
+  await expect(
+    page.getByRole("heading", { name: "Reference matched" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Reference ·/ }).click();
+  await page.getByText("Next move").click();
 });

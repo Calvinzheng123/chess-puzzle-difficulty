@@ -160,3 +160,70 @@ The [expanded scope](docs/expanded-scope.txt) supersedes the earlier Streamlit p
 3. In an optional MLflow environment run CHESS_MLFLOW=1 make report and verify saved parameters, timings, metrics and model artifacts. Keep file tracking as the default.
 4. Expand matched seeds, review exposure and cold-start samples. Measure target deviation by player and retune weights on a separate validation simulation. Collect consented real data before assessing retention or human calibration.
 5. Keep collaborative filtering, knowledge tracing, GRUs, Transformers, bandits and reinforcement learning deferred. Do not publish or push without authorization.
+
+## Cross-platform extension
+
+The next sequence supersedes the previous continuation queue. Keep previous experiment artifacts immutable.
+
+1. Versioned migrations, generation versus display, outcome-safe skips and session reranking.
+2. Completed PGN and provider imports, explicit consent, OAuth and data controls.
+3. Historical engine analysis and evidence-based tactical classification.
+4. Source-aware proficiency, retrieval and practice plans.
+5. Blind OTB calculation and mixed positions.
+6. Matched historical and simulated research protocols.
+7. Browser checks, documentation and compatibility validation.
+
+
+### Extension 1 — event infrastructure
+Verified Desktop commit 12d5026 against the working tree and ran the baseline (34 passed and Vite built). Added src/migrations.py, tests/test_events.py, dynamic reranking in src/ranking.py, app/api.py and frontend/src. Generation, display and actions now have separate idempotency keys. Skips no longer update skills. Batch remains selectable. 35 tests passed and Vite built. No new performance claims. Continue with provider adapters and PGN storage. Rebuilds a bounded candidate pool per dynamic request.
+
+
+### Extension 2 — imports
+Added src/integrations, app/imports.py, Accounts.tsx, account and history migrations, keyring dependency, access-log exclusions, and test_imports.py. Four mocked import tests passed plus frontend build. Checked Chess.com PubAPI docs and Lichess OpenAPI 2.0.187. No live credentials, personal PGNs or verification against a real account. Continue with completed-only analysis. Remaining hardening includes interrupted sync recovery and provider-specific caching.
+
+
+### Extension 3 — completed game review
+Implemented app/history.py, src/history_analysis.py, src/tactics.py, configs/analysis.json, migration 3, MyGames.tsx and tests/test_history.py. Three tests passed including local Stockfish on a completed Fool's Mate, cache reuse and unavailable-engine handling. Frontend TypeScript and Vite compiled. Depth and confidence are heuristics. Unknown tactics remain unclassified. Cancel then restart interrupted jobs. Continue with cross-platform proficiency, retrieval and plans.
+
+
+### Extension 4 — personal ranking
+Added src/personalization.py, configs/personalization.json, migration 4, Tactical.tsx, test_personalization.py and changes in API, ranking and history tests. Six history/personalization tests passed plus production build. Real MMR uses source-aware, decayed evidence and a lazy FAISS or sklearn geometry index. Baseline algorithms remain available. Profile confidence is an evidence weight, not calibrated accuracy. Daily blocks are suggestions. Unknown dates use downweighted import time. Continue with blind SAN training and reviewed game positions.
+
+
+### Extension 5 — calculation and mixed practice
+Added app/calculation.py, migration 5, Calculation.tsx, test_calculation.py, mixed-position and browser tests. Eight calculation/history tests passed, Vite built, all three Chrome tests passed on loopback with local Stockfish. Stable analyzed game positions are required for mixed practice. The timer flags overtime and the engine checks the first divergent ply only. Personal position variety depends on imported histories. Next run matched synthetic ablations and document evidence requirements.
+
+
+### Extension 6 — research
+Added src/cross_study.py, tests/test_cross_study.py and docs/study. Two protocol tests passed. Generated matched.json and lower.json with two independently seeded synthetic cohorts of 100 users, five history lengths, seven policies and ten recommendations per cell per user. Each file includes 1,000 paired player bootstrap draws summarized as percentile intervals. In the seed 42 cohort M4 minus M2 weak exposure was +6.9 percentage points at zero and −5.0 at 500. The seed 83 cohort had the same direction. No learner outcomes inferred. The synthetic policies approximate the serving components. No fitted model was trained for these ablations. Real-data CLI verified with temporary test profiles only. Continue with end-to-end engineering validation.
+
+### Extension 7 — engineering validation and handoff, 2026-12-18
+
+The following status supersedes the earlier step-by-step continuation notes. The seven milestones now have working local paths. External validation and research gaps are listed below. All changes are local and unstaged.
+
+| Area | Verified outcome | Still open |
+|---|---|---|
+| 1. Event infrastructure | Dynamic and batch modes, display and completion distinction, skip semantics, additive migrations and reopening tests | Broader load and concurrency tests, independent model training seeds |
+| 2. Imports | Local PGN validation, provider mocks, OAuth challenge/state, deduplication, interrupted job recovery on single-process restart, export, manual retention and deletion | Live consent and verification, ETag caching and exhaustive provider error cases |
+| 3. Analysis | Stockfish, replay, saved turns, conservative labels, initial and revised fixture audits in docs/study | Independently labeled test games, more ambiguous defenses and rare tactics, broader clock formats |
+| 4. Personalization | Real-only time-filtered evidence, decayed estimates, nearest mistakes, normalized MMR, explanations and suggested plans | Calibrate weights, large-catalog memory and latency, automated daily block progression, explicit federation rating records |
+| 5. Calculation | Blind SAN, board orientation, timer, replay, first-deviation adjudication, saved and mixed positions | Grade longer alternative branches, diversify mixed pools by strategic category, interrupted exercise resume |
+| 6. Research | Matched simulations and read-only observational summary CLI, docs/research.md and docs/evaluation.md | Independent training runs, prospective data, unseen-position transfer and later-game recurrence. No human learning conclusion |
+| 7. Engineering | README, docs, Playwright screenshots, local image builds and smoke checks | Full Compose networking and OS-specific keyring validation |
+
+#### Final checks
+
+- Initial Desktop baseline at 12d5026 was 34 Python tests passed with 113 warnings and a successful Vite build. Earlier committed results in reports/dev and results remain separate from docs/study.
+- Final GitHub Desktop checkout ran make lint successfully across 55 Python files, make test with **54 passed, 373 warnings, 9.07 s**, then TypeScript and Vite production build passed. Warnings included FastAPI TestClient and joblib deprecations and existing short neural-network fit convergence warnings.
+- TEST_ENGINE=1 BUILT_DEMO=1 make browser passed **3 of 3** in local Chrome in 10.5 s. The tests use isolated SQLite files, synthetic practice and a completed PGN fixture. Updated screenshots are docs/history.png and docs/calculation.png.
+- Docker Compose config validation succeeded. Both local images built with Buildx. Isolated containers with networking disabled initialized the backend with a disposable SQLite database and Stockfish present, and passed nginx -t with a local backend alias. No external deployment.
+- The revised detector audit used 256 public fixture puzzles. Pin agreement improved from 0/15 to 9/9 detections covering 9/18 tags on the same development sample. Fork agreement was 13/18 detections covering 13/29 tags. The lower-support rules stay available for inspection. See docs/tactical_classification.md for the ranking allowlist and limitations.
+- New implementation files are under app, src/integrations, src, configs, frontend/src and tests. Migration versions 1–5 are in src/migrations.py. Experimental outputs are separate, aggregate files. No live account or personal history was used for validation.
+
+#### Exact continuation
+
+1. Work in the GitHub Desktop checkout. Run `make lint test` and `TEST_ENGINE=1 BUILT_DEMO=1 make browser` with Stockfish on PATH or STOCKFISH set. Use `make install` on a fresh checkout. Keep existing databases and historical experiment directories intact.
+2. Address the first remaining integration gap using a disposable database, for example `CHESS_DB=artifacts/consent-check.sqlite make demo`. Only with the owner's consent, follow docs/integrations.md on 127.0.0.1, check a bounded public import, repeat it for deduplication, authorize Lichess puzzle:read, compare returned activity with the user's own account, verify incremental sync, revoke and inspect deletion on that disposable profile. Never commit the database, callback codes, private fixtures or exports. If no consent is available, proceed independently with sanitized provider contract tests.
+3. Collect independently annotated completed positions for src/tactics.py and tests/test_history.py. Audit false positives for sacrifice and deflection. Recheck the allowlist in src/personalization.py and bump the analysis cache version when evidence rules change. Preserve both existing motif reports.
+4. Run the commands in docs/evaluation.md with new output names. Compare adaptive game-history weights against M2 and M4, especially at 500 attempts. Measure the actual application path including snapshot construction and the lazy index. Separate simulation seeds from fitted model seeds. Use only frozen, consented histories for observational follow-up.
+5. Extend tests/test_calculation.py for deeper branching alternatives and complete a loopback-only Compose end-to-end check with temporary volumes before claiming stack compatibility. Record actual results here. Do not push or deploy without a new request.

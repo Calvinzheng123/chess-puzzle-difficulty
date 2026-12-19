@@ -25,11 +25,18 @@ ALGORITHMS = (
 )
 
 
-def rerank(rows, index, size, strength, cap, explore, review_cap):
+def rerank(rows, index, size, strength, cap, explore, review_cap, previous=()):
     chosen = []
     counts = Counter()
     pool = list(rows)
     similarity = Counter()
+    for pid in previous:
+        if pid in index.lookup:
+            for row in pool:
+                k = row["id"]
+                similarity[k] = max(
+                    similarity[k], float(index.vector(k) @ index.vector(pid))
+                )
     while pool and len(chosen) < size:
         valid = [
             r
@@ -135,6 +142,21 @@ def rank(
         stats = dict(ms=(time.perf_counter() - start) * 1000)
     else:
         pools, stats = index.candidates(state, target, cfg["quotas"], seed)
+    matches = {}
+    ctx = cfg.get("context") if algorithm == "mmr" and mode != "review" else None
+    if ctx and (ctx["profile"] or ctx["seen"] or ctx["objective"] != "balanced"):
+        from src.personalization import personalize
+
+        matches = personalize(index, ctx, pools, state, weights)
+        if not due:
+            weights.pop("retention", None)
+        if mode == "weakness":
+            weights["game"] = weights.get("game", 0) * 2
+            weights["weakness"] = weights.get("weakness", 0) * 2
+        if mode == "exploration":
+            weights["exploration"] += 0.7
+    else:
+        ctx = None
     if mode == "review":
         pools = {}
     if algorithm == "mmr" or mode == "review":
@@ -167,6 +189,31 @@ def rank(
             novelty=f["novelty"],
             exploration=float("explore" in sources),
         )
+        if ctx:
+            for k in ("game", "weakness"):
+                comp[k] = max(
+                    (ctx["profile"].get(t, {}).get(k) or 0 for t in p.motifs), default=0
+                )
+            comp["similarity"] = matches.get(pid, (0, None))[0]
+            comp["retention"] = float(pid in due)
+            objective = ctx["objective"]
+            focus = {
+                "defense": "defensiveMove",
+                "endgame": "endgame",
+                "calculation": "long",
+            }.get(objective)
+            if focus:
+                weights["focus"] = 0.35
+                comp["focus"] = float(
+                    focus in p.motifs
+                    or (
+                        focus == "endgame"
+                        and index.desc[pid].get("piece_count", 64) <= 12
+                    )
+                    or (focus == "long" and len(p.moves.split()) >= 6)
+                )
+            if objective == "mistakes" and matches:
+                weights["similarity"] = 0.5
         score = sum(weights[k] * comp[k] for k in weights) / sum(weights.values())
         if algorithm == "personalized":
             score = comp["challenge"]
@@ -191,6 +238,7 @@ def rank(
                 probability=prob,
                 target=target,
                 score=score,
+                link=matches.get(pid),
                 components=comp,
                 sources=sources,
                 themes=sorted(p.motifs),
@@ -209,6 +257,7 @@ def rank(
             cfg["max_theme"] if mode != "review" else size,
             cfg["exploration"],
             size if mode == "review" else size // 4,
+            cfg.get("previous", ()),
         )
     for pos, row in enumerate(rows[:size], 1):
         row["position"] = pos

@@ -19,3 +19,21 @@ All new source keys use real or simulated. The app's demo interactions remain in
 
 Schema upgrades use additive SQLite columns. A complete catalog version must be retained with histories. Training verifies puzzle rating and tracked motifs against event snapshots. The exact feature list and event/feature fingerprint are in [solve.json](../reports/dev/solve.json). The developer catalog and user databases are ignored by Git.
 
+
+## Extension tables
+
+| Table | Grain and purpose |
+|---|---|
+| schema_versions | Applied numbered migrations |
+| practice_events | Timestamped recommendation, display, first action, moves, hints, skip, completion and review events with request deduplication |
+| connected_accounts | Player, provider, identity, public or verified link, provider ratings, sync state and expiry |
+| sync_jobs, retention | Per-account progress and profile import-age preference |
+| history_games | Completed provider or manual game with player side, raw PGN, normalized headers, clocks, moves, dates and deduplication key |
+| external_puzzle_attempts | Provider puzzle activity with attempt and import times, independent of catalog membership |
+| analysis_jobs | Status, mode, processed turns, total and error per historical game |
+| game_positions, mistakes | Player turn, engine details, PV evidence, clock, phase, score change, severity and confidence |
+| recommendation_links | Historical position and similarity linked to a generated impression |
+| calculations | Issued position, server reference, timer and optional submission grade |
+
+Native impressions keep prediction creation time as the model replay cutoff. The actual presentation event is puzzle_displayed. Elapsed practice time uses that event. Only completed native attempts update Elo. Historical provider dates may have partial precision. Use import timestamps for availability and exclude ambiguous dates from strict longitudinal analyses.
+

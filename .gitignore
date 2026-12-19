@@ -27,3 +27,12 @@ playwright-report/
 test-results/
 .ruff_cache/
 mlruns/
+*.pgn
+*.pgn.*
+*.ndjson
+private/
+exports/
+*.sqlite3*
+*.token
+*.pem
+*.key

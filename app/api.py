@@ -12,6 +12,8 @@ from contextlib import contextmanager
 from typing import Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+from src.personalization import snapshot, priorities
+from src.migrations import migrate, emit
 from src.practice import init_history, profile, create_profile, append_result
 from src.catalog import load_catalog
 from src.user_features import State, events
@@ -76,11 +78,12 @@ class Game(BaseModel):
 
 
 class Result(BaseModel):
+    connection: str | None = None
     rating: int
     themes: list[str]
     delta: float
     duration: float
-    due: str
+    due: str | None
     frames: list[str]
     solution: list[str]
     reason: str
@@ -153,6 +156,18 @@ def create_app(path=None, catalog=None, model=None, demo=True):
 
     with connect() as db:
         setup(db)
+        migrate(db)
+        # Single-process local service. A prior process cannot resume background work.
+        db.execute(
+            "UPDATE sync_jobs SET status='interrupted',completed=? WHERE status='running'",
+            (utc().isoformat(),),
+        )
+        db.execute(
+            "UPDATE connected_accounts SET status='interrupted' WHERE status='running'"
+        )
+        db.execute(
+            "UPDATE analysis_jobs SET status='interrupted' WHERE status='running'"
+        )
         if (
             demo
             and not db.execute(
@@ -281,6 +296,10 @@ def create_app(path=None, catalog=None, model=None, demo=True):
         diversity: float = 0.25,
         exploration: int = 1,
         spaced: bool = True,
+        objective: Literal[
+            "balanced", "otb", "calculation", "defense", "endgame", "mistakes"
+        ] = "balanced",
+        dynamic: bool = False,
         analysis: bool = False,
         size: int = 10,
     ) -> list[Item]:
@@ -310,6 +329,19 @@ def create_app(path=None, catalog=None, model=None, demo=True):
                 if r.due and (spaced or mode == "review")
             ]
             bundle = model if model and model["report"]["source"] == source else None
+            previous = (
+                [
+                    r[0]
+                    for r in db.execute(
+                        "SELECT puzzle_id FROM practice_events WHERE session_id=? AND event_type='puzzle_displayed' ORDER BY event_id",
+                        (session,),
+                    )
+                ]
+                if not analysis
+                else []
+            )
+            for pid in previous:
+                state.seen.setdefault(pid, 1)
             rows, _ = rank(
                 index,
                 state,
@@ -322,10 +354,14 @@ def create_app(path=None, catalog=None, model=None, demo=True):
                 target=target,
                 diversity=diversity,
                 exploration=exploration,
-                due=due,
+                due=[i for i in due if i not in previous],
+                context=snapshot(db, player, utc(), objective)
+                if source == "real" and algorithm == "mmr"
+                else None,
+                previous=previous[-5:],
             )
             result = []
-            for r in rows:
+            for r in rows[:1] if dynamic and not analysis else rows:
                 key = uid()
                 db.execute(
                     "INSERT INTO impressions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)",
@@ -345,6 +381,19 @@ def create_app(path=None, catalog=None, model=None, demo=True):
                         r["reason"],
                     ),
                 )
+                if r["link"]:
+                    similarity, pid = r["link"]
+                    db.execute(
+                        "INSERT INTO recommendation_links VALUES (?,?,?)",
+                        (key, pid, similarity),
+                    )
+                emit(
+                    db,
+                    key,
+                    "recommendation_generated",
+                    analysis=analysis,
+                    dynamic=dynamic,
+                )
                 result.append(
                     Item(**r, impression=key, analysis=r if analysis else None)
                 )
@@ -353,7 +402,7 @@ def create_app(path=None, catalog=None, model=None, demo=True):
     def find(db, key):
         return require(
             db.execute(
-                "SELECT g.*,i.player,i.source,i.puzzle,i.session,i.reason,i.created FROM games g JOIN impressions i ON i.id=g.impression WHERE g.id=?",
+                "SELECT g.*,i.player,i.source,i.puzzle,i.session,i.reason,i.created,i.sources FROM games g JOIN impressions i ON i.id=g.impression WHERE g.id=?",
                 (key,),
             ).fetchone(),
             "Unknown attempt",
@@ -383,6 +432,13 @@ def create_app(path=None, catalog=None, model=None, demo=True):
                 ).fetchone()
             )
 
+    @api.post("/attempts/{key}/display")
+    def display(key: str) -> Key:
+        with connect() as db:
+            g = find(db, key)
+            emit(db, g["impression"], "puzzle_displayed")
+            return Key(id=key)
+
     def act(key, a, hint=False):
         with connect() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -400,6 +456,20 @@ def create_app(path=None, catalog=None, model=None, demo=True):
             )
             pid = g["puzzle"]
             p = catalog[pid]
+            emit(db, g["impression"], "puzzle_displayed")
+            shown = db.execute(
+                "SELECT timestamp FROM practice_events WHERE recommendation_id=? AND event_type='puzzle_displayed'",
+                (g["impression"],),
+            ).fetchone()[0]
+            emit(db, g["impression"], "attempt_started")
+            kind = (
+                "hint_requested"
+                if hint
+                else "puzzle_skipped"
+                if a.uci == "skip"
+                else "move_submitted"
+            )
+            emit(db, g["impression"], kind, a.request_id, ply=a.ply, uci=a.uci)
             clue = None
             if hint:
                 clue = p.moves.split()[a.ply][:2]
@@ -422,12 +492,22 @@ def create_app(path=None, catalog=None, model=None, demo=True):
                         key,
                     ),
                 )
-                if status != "playing":
+                if status == "skipped":
+                    elapsed = (utc() - datetime.fromisoformat(shown)).total_seconds()
+                    db.execute(
+                        "UPDATE games SET duration=?,delta=0 WHERE id=?", (elapsed, key)
+                    )
+                    db.execute(
+                        "UPDATE impressions SET outcome='skipped' WHERE id=?",
+                        (g["impression"],),
+                    )
+                elif status != "playing":
+                    emit(db, g["impression"], "puzzle_completed", outcome=status)
+                    if "review" in json.loads(g["sources"]):
+                        emit(db, g["impression"], "review_completed", outcome=status)
                     player, src = g["player"], g["source"]
                     now = utc()
-                    duration = (
-                        now - datetime.fromisoformat(g["started"])
-                    ).total_seconds()
+                    duration = (now - datetime.fromisoformat(shown)).total_seconds()
                     solved = status == "solved"
                     before = profile(db, player, src)["elo"]
                     after = append_result(
@@ -483,12 +563,38 @@ def create_app(path=None, catalog=None, model=None, demo=True):
             require(g["status"] != "playing", "Finish attempt first", 409)
             p = catalog[g["puzzle"]]
             moves = p.moves.split()
+            link = db.execute(
+                """SELECT platform,category,ply FROM recommendation_links l JOIN game_positions p ON p.id=l.position_id JOIN history_games h ON h.id=p.game_id WHERE l.impression=?""",
+                (g["impression"],),
+            ).fetchone()
             return Result(
+                connection=f"Similar to ply {link['ply'] + 1} in your {link['platform']} {link['category']} game"
+                if link
+                else None,
                 **dict(g),
                 rating=p.rating,
                 themes=sorted(p.motifs),
                 solution=moves[1:],
                 frames=[position(p, i)[0].fen() for i in range(1, len(moves) + 1)],
+            )
+
+    @api.get("/history/{player}/tactics")
+    def tactics(player: str, otb: bool = False):
+        with connect() as db:
+            rows = priorities(snapshot(db, player, utc(), "otb" if otb else "balanced"))
+            focus = next((r["theme"] for r in rows if r["proficiency"] < 0.5), None)
+            return dict(
+                themes=rows,
+                plan=[
+                    dict(count=3, mode="adaptive", objective="balanced"),
+                    dict(
+                        count=5,
+                        mode="weakness" if focus else "adaptive",
+                        objective="otb" if otb else "mistakes" if focus else "balanced",
+                        focus=focus,
+                    ),
+                    dict(count=2, mode="review", objective="balanced"),
+                ],
             )
 
     @api.get("/models/metrics")
@@ -498,4 +604,13 @@ def create_app(path=None, catalog=None, model=None, demo=True):
             for p in Path("reports/dev").glob("*.json")
         }
 
+    from app.imports import routes
+
+    routes(api, connect)
+    from app.history import routes as historical
+
+    historical(api, connect)
+    from app.calculation import routes as calculation
+
+    calculation(api, connect, catalog)
     return api

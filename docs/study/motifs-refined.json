@@ -1,0 +1,104 @@
+{
+  "n": 256,
+  "source": "demo.csv",
+  "first_turn": {
+    "attraction": {
+      "predicted": 1,
+      "tagged": 10,
+      "overlap": 1,
+      "precision": 1.0,
+      "recall": 0.1
+    },
+    "backRankMate": {
+      "predicted": 5,
+      "tagged": 13,
+      "overlap": 4,
+      "precision": 0.8,
+      "recall": 0.3076923076923077
+    },
+    "capturingDefender": {
+      "predicted": 2,
+      "tagged": 0,
+      "overlap": 0,
+      "precision": 0.0,
+      "recall": null
+    },
+    "defensiveMove": {
+      "predicted": 6,
+      "tagged": 12,
+      "overlap": 1,
+      "precision": 0.16666666666666666,
+      "recall": 0.08333333333333333
+    },
+    "deflection": {
+      "predicted": 5,
+      "tagged": 11,
+      "overlap": 2,
+      "precision": 0.4,
+      "recall": 0.18181818181818182
+    },
+    "discoveredAttack": {
+      "predicted": 4,
+      "tagged": 11,
+      "overlap": 4,
+      "precision": 1.0,
+      "recall": 0.36363636363636365
+    },
+    "discoveredCheck": {
+      "predicted": 1,
+      "tagged": 1,
+      "overlap": 0,
+      "precision": 0.0,
+      "recall": 0.0
+    },
+    "fork": {
+      "predicted": 18,
+      "tagged": 29,
+      "overlap": 13,
+      "precision": 0.7222222222222222,
+      "recall": 0.4482758620689655
+    },
+    "hangingPiece": {
+      "predicted": 24,
+      "tagged": 15,
+      "overlap": 15,
+      "precision": 0.625,
+      "recall": 1.0
+    },
+    "mate": {
+      "predicted": 86,
+      "tagged": 91,
+      "overlap": 86,
+      "precision": 1.0,
+      "recall": 0.945054945054945
+    },
+    "pin": {
+      "predicted": 9,
+      "tagged": 18,
+      "overlap": 9,
+      "precision": 1.0,
+      "recall": 0.5
+    },
+    "promotion": {
+      "predicted": 1,
+      "tagged": 5,
+      "overlap": 1,
+      "precision": 1.0,
+      "recall": 0.2
+    },
+    "sacrifice": {
+      "predicted": 5,
+      "tagged": 17,
+      "overlap": 0,
+      "precision": 0.0,
+      "recall": 0.0
+    },
+    "skewer": {
+      "predicted": 9,
+      "tagged": 12,
+      "overlap": 7,
+      "precision": 0.7777777777777778,
+      "recall": 0.5833333333333334
+    }
+  }
+}

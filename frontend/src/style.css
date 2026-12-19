@@ -473,3 +473,7 @@ div[role="alert"] {
     font-size: 13px;
   }
 }
+aside{overflow-y:auto} .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0}
+.controls input,.controls select,.controls button{min-width:0;max-width:100%}
+textarea{width:100%;background:#10151c;border:1px solid #334155;border-radius:8px;padding:14px;min-height:134px;margin:12px 0;font:14px monospace}
+summary{cursor:pointer}.pages a,[role=status]{color:#66e4ae}.pages article{overflow-wrap:anywhere}

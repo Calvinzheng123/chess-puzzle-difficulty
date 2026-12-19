@@ -11,7 +11,7 @@ export default defineConfig({
   webServer: process.env.BUILT_DEMO
     ? {
         command:
-          "cd .. && python -m uvicorn app.demo:create_demo --factory --host 127.0.0.1 --port 5179",
+          "cd .. && python -m uvicorn app.demo:create_demo --factory --no-access-log --host 127.0.0.1 --port 5179",
         url: "http://127.0.0.1:5179/api/health",
         env: {
           CHESS_DB: "artifacts/production-test-" + Date.now() + ".sqlite",
@@ -21,7 +21,7 @@ export default defineConfig({
     : [
         {
           command:
-            "cd .. && python -m uvicorn app.api:create_app --factory --host 127.0.0.1 --port 8019",
+            "cd .. && python -m uvicorn app.api:create_app --factory --no-access-log --host 127.0.0.1 --port 8019",
           url: "http://127.0.0.1:8019/health",
           env: {
             CHESS_DB: "artifacts/e2e-" + Date.now() + ".sqlite",

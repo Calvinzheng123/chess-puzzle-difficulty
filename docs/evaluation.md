@@ -18,3 +18,18 @@ The [rollout rows](../reports/dev/rollouts.csv) preserve policy, scenario, seed,
 
 Puzzle RMSE measures error against Lichess ratings. Log loss measures uncertainty about a specific observed solve. A policy also controls exposure and slate diversity. Evidence of durable learning would require consenting players, a prospective comparison and delayed assessment on unseen puzzles. None of the three offline tasks establishes that effect.
 
+
+## Cross-platform study
+
+Run on the original 50,000-row sample in a fresh output directory. Each command refuses to overwrite a prior report. The included fixture can exercise the protocol with --catalog fixtures/demo.csv, omitting the 500-history level.
+
+```sh
+mkdir -p artifacts
+.venv/bin/python -m src.cross_study --output artifacts/matched.json
+.venv/bin/python -m src.cross_study --seed 83 --mean 1250 --spread 170 --output artifacts/lower.json
+```
+
+Adjust --users and --horizon for sensitivity checks. Metrics include observed binary solve outcomes, ROC-AUC when defined, log loss, Brier score, ten-bin ECE, absolute target gap, item coverage, pairwise Jaccard distance, weak motif exposure and fraction with a motif absent from the prefix. Timings cover in-memory candidate selection and whole policy lists excluding I/O, feature preparation and HTTP. The earlier benchmark remains separate. See [results and assumptions](research.md).
+
+For consented data on a migrated database, create exports/ and run `.venv/bin/python -m src.cross_study --database data/app.sqlite --player NAME --output exports/case.json`. Omit --player for pooled local profiles. This reads recorded real predictions, first-exposure repeats at elapsed days 7, 14 and 30, game conversion by category and calculation first-move accuracy. It does not simulate unchosen actions. Check older logs for abandoned or legacy skip labels before interpretation. No personal database was evaluated for these reports.
+

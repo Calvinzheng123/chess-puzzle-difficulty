@@ -19,6 +19,18 @@ Open [ChessSense](http://127.0.0.1:5173) and [interactive API docs](http://127.0
 
 For development, run make api and make frontend in separate terminals. The local-only service assumes a trusted device and has no authentication. See [.env.example](.env.example) for shell variables. Export them before starting. The optional Compose setup uses `docker compose up --build` and binds published ports to loopback.
 
+## Train from your own games
+
+1. Create a real profile. Under Connected Accounts paste a completed standard PGN or link a public Chess.com or Lichess username. Only authorized Lichess access requests private puzzle activity. Provider integrations have been checked with mocks. See [setup and consent](docs/integrations.md) and [data controls](docs/privacy.md).
+2. Install Stockfish locally or set STOCKFISH to its executable. Open My Games and analyze a completed game. Inspect [engine evidence](docs/game_analysis.md) and [tactical classification](docs/tactical_classification.md).
+3. Choose a [Tactical Profile](docs/personalization.md) practice block. Real MMR can draw from past mistakes. Ratings remain separate. Generation, display and completion are logged separately.
+4. Try [Calculation](docs/otb_training.md) for blind SAN entry, a configurable timer and post-submission replay. Deep game analysis unlocks eligible personal positions in Find the Best Move.
+
+![Completed fixture replay](docs/history.png)
+![Blind SAN training on a public fixture](docs/calculation.png)
+
+In [two matched synthetic cohorts](docs/research.md), adding game evidence increased weak-motif exposure at zero prior puzzle attempts and reduced it at 500. This study measures recommendation behavior under simulation. Human learning remains unmeasured.
+
 ## Architecture
 
 ```mermaid
@@ -104,4 +116,4 @@ make browser
 BUILT_DEMO=1 make browser
 ```
 
-Browser tests use installed Chrome locally or Playwright Chromium in CI. The app accepts the recorded line and alternative immediate mates. Other valid continuations may be rejected. Small cold-start groups, assumed synthetic behavior and the lack of human outcomes limit conclusions. Next steps are more independent simulation seeds, prospective validation on consenting players and delayed assessment of learned tactics. See [implementation status](IMPLEMENTATION_PLAN.md).
+Browser tests use installed Chrome locally or Playwright Chromium in CI. Standard puzzle practice accepts the recorded line and alternative immediate mates. Other valid continuations may be rejected. Small cold-start groups, assumed synthetic behavior and the lack of human outcomes limit conclusions. Next steps are independent motif validation, prospective testing on consenting players and delayed assessment of learned tactics. See [implementation status](IMPLEMENTATION_PLAN.md).
