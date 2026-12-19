@@ -98,7 +98,7 @@ test("mobile", async ({ page }) => {
   }
 });
 
-test("completed history and blind calculation", async ({ page }) => {
+test("completed history and board calculation", async ({ page }) => {
   await page.goto("/");
   const nav = (name: string) =>
     page.locator("nav").getByText(name, { exact: true }).click();
@@ -151,11 +151,40 @@ test("completed history and blind calculation", async ({ page }) => {
     b.move(r[2].split(" ")[0]);
     return b.fen() === chess.fen();
   })!;
-  const san = puzzle[2]
-    .split(" ")
-    .slice(1)
-    .map((m) => chess.move(m).san);
-  await page.getByLabel("SAN variation").fill(san.join(" "));
+  const moves = puzzle[2].split(" ").slice(1);
+  const square = (name: string) =>
+    page.locator('.studyboard [data-square="' + name + '"]');
+  const submit = page.getByText("Submit variation");
+  await expect(submit).toBeDisabled();
+  async function play(m: string, drag = false) {
+    const from = square(m.slice(0, 2)),
+      to = square(m.slice(2, 4));
+    if (drag) {
+      const a = (await from.boundingBox())!,
+        b = (await to.boundingBox())!;
+      await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, {
+        steps: 12,
+      });
+      await page.mouse.up();
+    } else {
+      await from.click();
+      await to.click();
+    }
+    if (m.length === 5) {
+      const name = ["Queen", "Rook", "Bishop", "Knight"]["qrbn".indexOf(m[4])];
+      await page.getByRole("button", { name, exact: true }).click();
+    }
+  }
+  await play(moves[0], true);
+  await expect(submit).toBeEnabled();
+  await page.getByText("Undo move", { exact: true }).click();
+  await expect(submit).toBeDisabled();
+  await play(moves[0]);
+  await page.getByText("Reset board", { exact: true }).click();
+  await expect(submit).toBeDisabled();
+  for (const m of moves) await play(m);
   await page.screenshot({ path: "test-results/calculation.png" });
   await page.getByText("Submit variation").click();
   await expect(
