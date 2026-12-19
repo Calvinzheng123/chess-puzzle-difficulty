@@ -299,6 +299,9 @@ def create_app(path=None, catalog=None, model=None, demo=True):
         objective: Literal[
             "balanced", "otb", "calculation", "defense", "endgame", "mistakes"
         ] = "balanced",
+        weighting: Literal["fixed", "count", "theme", "confidence"] = "fixed",
+        origin: int = 0,
+        theme: str = "",
         dynamic: bool = False,
         analysis: bool = False,
         size: int = 10,
@@ -320,13 +323,22 @@ def create_app(path=None, catalog=None, model=None, demo=True):
                 ).fetchone(),
                 "Unknown session",
             )
+            decision = utc()
             state = State(profile(db, player, source)["initial_elo"])
             for e in events(db, source, player):
+                if e["time"] > decision:
+                    continue
                 state.observe(e, json.loads(e["themes_before"]))
             due = [
                 r.puzzle
-                for r in reviews(player, source)
-                if r.due and (spaced or mode == "review")
+                for r in (
+                    Review(**dict(row), due=True)
+                    for row in db.execute(
+                        "SELECT * FROM reviews WHERE player=? AND source=? AND next_at<=? ORDER BY next_at",
+                        (player, source, decision.isoformat()),
+                    )
+                )
+                if spaced or mode == "review"
             ]
             bundle = model if model and model["report"]["source"] == source else None
             previous = (
@@ -340,13 +352,26 @@ def create_app(path=None, catalog=None, model=None, demo=True):
                 if not analysis
                 else []
             )
-            for pid in previous:
+            reserved = (
+                {
+                    r[0]
+                    for r in db.execute(
+                        "SELECT puzzle FROM assessment_pool WHERE player=?", (player,)
+                    )
+                }
+                if source == "real"
+                else set()
+            )
+            for pid in [*previous, *reserved]:
                 state.seen.setdefault(pid, 1)
             rows, _ = rank(
                 index,
                 state,
-                utc(),
+                decision,
                 bundle,
+                theme=theme,
+                weighting=weighting,
+                first_only=dynamic and not analysis,
                 session=session,
                 size=size,
                 algorithm=algorithm,
@@ -354,8 +379,8 @@ def create_app(path=None, catalog=None, model=None, demo=True):
                 target=target,
                 diversity=diversity,
                 exploration=exploration,
-                due=[i for i in due if i not in previous],
-                context=snapshot(db, player, utc(), objective)
+                due=[i for i in due if i not in previous and i not in reserved],
+                context=snapshot(db, player, decision, objective, origin)
                 if source == "real" and algorithm == "mmr"
                 else None,
                 previous=previous[-5:],
@@ -371,7 +396,7 @@ def create_app(path=None, catalog=None, model=None, demo=True):
                         player,
                         source,
                         r["id"],
-                        utc().isoformat(),
+                        decision.isoformat(),
                         algorithm,
                         r["version"],
                         r["position"],
@@ -433,11 +458,15 @@ def create_app(path=None, catalog=None, model=None, demo=True):
             )
 
     @api.post("/attempts/{key}/display")
-    def display(key: str) -> Key:
+    def display(key: str) -> dict:
         with connect() as db:
             g = find(db, key)
             emit(db, g["impression"], "puzzle_displayed")
-            return Key(id=key)
+            shown = db.execute(
+                "SELECT timestamp FROM practice_events WHERE recommendation_id=? AND event_type='puzzle_displayed'",
+                (g["impression"],),
+            ).fetchone()[0]
+            return dict(id=key, displayed_at=shown)
 
     def act(key, a, hint=False):
         with connect() as db:
@@ -469,6 +498,8 @@ def create_app(path=None, catalog=None, model=None, demo=True):
                 if a.uci == "skip"
                 else "move_submitted"
             )
+            if kind == "move_submitted":
+                emit(db, g["impression"], "first_move")
             emit(db, g["impression"], kind, a.request_id, ply=a.ply, uci=a.uci)
             clue = None
             if hint:
@@ -519,7 +550,8 @@ def create_app(path=None, catalog=None, model=None, demo=True):
                         source=src,
                         simulated_at=now if src == "simulated" else None,
                         session_id=g["session"],
-                        presented_at=datetime.fromisoformat(g["created"]),
+                        presented_at=datetime.fromisoformat(shown),
+                        decision_at=datetime.fromisoformat(g["created"]),
                         duration=duration,
                         hints=g["hints"],
                     )
@@ -613,4 +645,7 @@ def create_app(path=None, catalog=None, model=None, demo=True):
     from app.calculation import routes as calculation
 
     calculation(api, connect, catalog)
+    from app.preparation import routes as preparation
+
+    preparation(api, connect)
     return api

@@ -12,6 +12,18 @@ from sklearn.preprocessing import StandardScaler, normalize
 from src.user_features import describe
 
 
+def search_neighbors(index, query, count):
+    """Limit native parallelism for single-query searches on API worker threads."""
+    import faiss
+
+    previous = faiss.omp_get_max_threads()
+    try:
+        faiss.omp_set_num_threads(1)
+        return index.search(query[None, :], count)[1][0]
+    finally:
+        faiss.omp_set_num_threads(previous)
+
+
 def target_rating(elo, p):
     if not 0 < p < 1:
         raise ValueError("target must be between zero and one")
@@ -111,7 +123,7 @@ class Index:
         if c and np.linalg.norm(v):
             k = min(len(self.ids), c + len(seen))
             indices = (
-                self.nn.search(v[None, :], k)[1][0]
+                search_neighbors(self.nn, v, k)
                 if self.backend == "faiss"
                 else self.nn.kneighbors(v[None, :], k, return_distance=False)[0]
             )

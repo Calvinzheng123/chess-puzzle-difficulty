@@ -20,10 +20,11 @@ export function Tactical({
   start,
 }: {
   root: string;
-  start: (mode: string, objective: string) => void;
+  start: (mode: string, objective: string, theme?: string) => void;
 }) {
   const [data, set] = useState<Data>(),
     [objective, choose] = useState("balanced"),
+    [source, filter] = useState(""),
     [error, fail] = useState("");
   useEffect(() => {
     let active = true;
@@ -45,13 +46,19 @@ export function Tactical({
           puzzles.
         </p>
         {error}
-        {data?.plan.map((p, i) => (
-          <button key={i} onClick={() => start(p.mode, p.objective)}>
-            {p.count} × {p.mode} {p.focus && " · priority " + p.focus}
-          </button>
-        ))}
-        <p>
-          <select onChange={(e) => choose(e.target.value)} value={objective}>
+        <div className="controls">
+          {data?.plan.map((p, i) => (
+            <button key={i} onClick={() => start(p.mode, p.objective)}>
+              {p.count} × {p.mode} {p.focus && " · priority " + p.focus}
+            </button>
+          ))}
+        </div>
+        <div className="controls">
+          <select
+            aria-label="Training objective"
+            onChange={(e) => choose(e.target.value)}
+            value={objective}
+          >
             {[
               "balanced",
               "otb",
@@ -63,10 +70,13 @@ export function Tactical({
               <option key={o}>{o}</option>
             ))}
           </select>
-          <button onClick={() => start("adaptive", objective)}>
+          <button
+            className="green"
+            onClick={() => start("adaptive", objective)}
+          >
             Train objective
           </button>
-        </p>
+        </div>
       </article>
       <article>
         <h2>Tactical evidence</h2>
@@ -77,24 +87,49 @@ export function Tactical({
         {data && !data.themes.length && (
           <p>No evidence yet. Complete puzzles or analyze your games.</p>
         )}
-        {data?.themes.map((t) => (
-          <details key={t.theme}>
-            <summary>
-              {t.theme} · {pct(t.proficiency)} · {t.n} observations ·{" "}
-              {pct(t.confidence)} confidence
-            </summary>
-            <p>
-              {t.missed} missed of {t.opportunities} game opportunities ·{" "}
-              {Math.floor(t.days)} days ago · 30-day change{" "}
-              {t.trend === null ? "unknown" : pct(t.trend)}
-            </p>
-            {Object.entries(t.by_source).map(([k, v]) => (
-              <p key={k}>
-                {k} · {pct(v)}
+        {!data && !error && <p role="status">Loading evidence…</p>}
+        <select
+          aria-label="Evidence source"
+          value={source}
+          onChange={(e) => filter(e.target.value)}
+        >
+          <option value="">All sources</option>
+          {Array.from(
+            new Set(data?.themes.flatMap((t) => Object.keys(t.by_source))),
+          ).map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+        </select>
+        {data?.themes
+          .filter((t) => !source || source in t.by_source)
+          .map((t) => (
+            <details key={t.theme}>
+              <summary>
+                {t.theme}{" "}
+                <progress
+                  max={1}
+                  value={source ? t.by_source[source] : t.proficiency}
+                />{" "}
+                {pct(source ? t.by_source[source] : t.proficiency)} · {t.n}{" "}
+                total {t.n === 1 ? "observation" : "observations"} ·{" "}
+                {pct(t.confidence)} confidence
+              </summary>
+              <p>
+                {t.n - t.opportunities} puzzles · {t.missed} missed of{" "}
+                {t.opportunities} game opportunities · {Math.floor(t.days)} days
+                ago · 30-day change{" "}
+                {t.trend === null ? "unknown" : pct(t.trend)}
               </p>
-            ))}
-          </details>
-        ))}
+              <button onClick={() => start("weakness", objective, t.theme)}>
+                Practice this theme
+              </button>
+              {Object.entries(t.by_source).map(([k, v]) => (
+                <p key={k}>
+                  {k} · {pct(v)}
+                </p>
+              ))}
+            </details>
+          ))}
       </article>
     </>
   );

@@ -14,5 +14,4 @@ Choose a platform and enter a username. Confirm consent, connect the public prof
 
 Run natively with an OS keyring and use the exact loopback host in .env.example. Export LICHESS_CLIENT_ID and LICHESS_REDIRECT_URI to override the defaults chesssense-local and http://127.0.0.1:5173/api/lichess/callback. Use **Connect Lichess**, review puzzle:read on Lichess and return to Connected Accounts to start synchronization. OAuth uses state and PKCE S256. Authorization must finish within ten minutes in the same browser. The token is held by the OS credential store. Expired access requires reconnecting. Headless containers typically lack a supported keyring. Game filters do not constrain puzzle history. The [activity endpoint](https://lichess.org/api#tag/Puzzles/operation/apiPuzzleActivity) is paged separately and includes puzzles outside the installed catalog.
 
-Tests substitute HTTP and keychain responses. Live account consent, connectivity, revocation and platform schema compatibility remain unverified. Never paste tokens into the app or chat.
-
+See [provider validation](integration_validation.md) for limited public checks. Tests substitute HTTP and keychain responses for private activity. Live authorization and revocation remain unverified. Never paste tokens into the app or chat.

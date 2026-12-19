@@ -8,6 +8,7 @@ import time
 import sqlite3
 import numpy as np
 from sklearn.metrics import roc_auc_score, log_loss
+from src.gating import shares
 from src.catalog import load_catalog, MOTIFS
 
 
@@ -35,7 +36,7 @@ def experiment(path, users=100, seed=42, horizon=10, mean=1550, spread=220):
     x = np.array([[t in catalog[i].motifs for t in tags] for i in ids], float)
     ratings = np.array([catalog[i].rating for i in ids])
     norm = x / np.maximum(1, x.sum(axis=1, keepdims=True))
-    levels = [n for n in (0, 10, 50, 100, 500) if n + horizon <= len(ids)]
+    levels = [n for n in (0, 10, 50, 100, 250, 500) if n + horizon <= len(ids)]
     if users < 1 or horizon < 2 or not levels:
         raise ValueError("Insufficient study size")
     rows = {}
@@ -61,7 +62,7 @@ def experiment(path, users=100, seed=42, horizon=10, mean=1550, spread=220):
             past = order[:n]
             eligible = order[n:]
             warm = norm[past]
-            for m in range(7):
+            for m in range(10):
                 rec = rows.setdefault(
                     (n, m),
                     dict(
@@ -80,6 +81,9 @@ def experiment(path, users=100, seed=42, horizon=10, mean=1550, spread=220):
                 g = np.bincount(
                     game, weights * (game_loss - 0.5), minlength=len(tags)
                 ) / (3 + np.bincount(game, weights, minlength=len(tags)))
+                if m >= 7:
+                    g_count = np.bincount(game, minlength=len(tags))
+                    game_mass = np.bincount(game, weights * 0.75, minlength=len(tags))
                 w = np.exp2((np.arange(n) - n) / 60) if m >= 5 else np.ones(n)
                 trials = 3 + w @ warm
                 losses = (w * (prob[past] - actual[past])) @ warm
@@ -101,6 +105,16 @@ def experiment(path, users=100, seed=42, horizon=10, mean=1550, spread=220):
                         ) + (g if m >= 3 else 0)
                         if m >= 4:
                             signal *= 0.5
+                        if m >= 7:
+                            wg, wp, _ = shares(
+                                ("count", "theme", "confidence")[m - 7],
+                                n,
+                                g_count,
+                                warm.sum(axis=0),
+                                game_mass,
+                                trials - 3,
+                            )
+                            signal = wg * g + wp * losses / trials
                         risk = norm[pool] @ signal
                         pred = logistic(rating - ratings[pool] - 400 * risk)
                         scores = (

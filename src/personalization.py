@@ -11,6 +11,7 @@ from sklearn.preprocessing import normalize
 from sklearn.neighbors import NearestNeighbors
 from src.history_analysis import CONFIG
 from src.tactics import position_features
+from src.retrieval import search_neighbors
 from src.practice import expected_score
 
 PARAM = json.loads(
@@ -18,7 +19,7 @@ PARAM = json.loads(
 )
 
 
-def snapshot(db, player, now, objective="balanced"):
+def snapshot(db, player, now, objective="balanced", origin=0):
     buckets = defaultdict(list)
     history = []
     seen = set()
@@ -101,9 +102,16 @@ def snapshot(db, player, now, objective="balanced"):
                 "attraction",
             }
         )
+        if origin == e["id"] and e["kind"] != "executed":
+            history.append((e["id"], e["fen"], tags, e["best"]))
         if not tags:
             continue
-        quality = e["confidence"] * (0.5 if unknown else 1) * (0.75 if pressure else 1)
+        quality = (
+            (0.75 if e["category"] in ("bullet", "blitz", "OTB blitz") else 1)
+            * e["confidence"]
+            * (0.5 if unknown else 1)
+            * (0.75 if pressure else 1)
+        )
         if (
             objective == "otb"
             and e["platform"] == "pgn"
@@ -120,7 +128,7 @@ def snapshot(db, player, now, objective="balanced"):
             pressure,
             e["phase"],
         )
-        if e["kind"] != "executed" and len(history) < PARAM["history"]:
+        if not origin and e["kind"] != "executed" and len(history) < PARAM["history"]:
             history.append((e["id"], e["fen"], tags, e["best"]))
 
     def avg(xs):
@@ -152,6 +160,8 @@ def snapshot(db, player, now, objective="balanced"):
             recent=recent,
             trend=recent - past if recent is not None and past is not None else None,
             days=min(x["age"] for x in items),
+            game_mass=sum(x["weight"] for x in games),
+            puzzle_mass=sum(x["weight"] for x in puzzles),
             confidence=mass / (2 + mass),
             proficiency=1 - risk(items),
             game=risk(games),
@@ -211,19 +221,27 @@ class Similar:
     def query(self, history):
         out = {}
         blocked = set()
-        for pid, fen, tags, move in history:
-            vec = normalize(
-                self.v.transform([representation(chess.Board(fen), tags, move)])
+        if not history:
+            return out, blocked
+        vec = normalize(
+            self.v.transform(
+                [
+                    representation(chess.Board(fen), tags, move)
+                    for _, fen, tags, move in history
+                ]
             )
-            k = min(PARAM["neighbors"], len(self.ids))
-            indices = (
-                self.nn.search(vec, k)[1]
-                if self.faiss
-                else self.nn.kneighbors(vec, k, return_distance=False)
-            )
-            for i in indices[0]:
+        )
+        k = min(PARAM["neighbors"], len(self.ids))
+        # Use a single query per FAISS call to avoid nested OpenMP in API threads.
+        indices = (
+            [search_neighbors(self.nn, v, k) for v in vec]
+            if self.faiss
+            else self.nn.kneighbors(vec, k, return_distance=False)
+        )
+        for (pid, *_), neighbors, vector in zip(history, indices, vec):
+            for i in neighbors:
                 key = self.ids[i]
-                s = float(self.x[i] @ vec[0])
+                s = float(self.x[i] @ vector)
                 if s >= 0.985:
                     blocked.add(key)
                 elif s > out.get(key, (0, None))[0]:

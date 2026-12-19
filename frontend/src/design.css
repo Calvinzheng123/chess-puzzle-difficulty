@@ -1,0 +1,645 @@
+/* Shared controls and responsive shell */
+:root {
+  --background: #0d1015;
+  --sidebar: #11151b;
+  --surface: #171c24;
+  --raised: #1d2430;
+  --hover: #242e3b;
+  --edge: #2b3340;
+  --text: #aab6c6;
+  --muted: #93a2b6;
+  --mint: #4ade80;
+  --blue: #83b9fa;
+  --danger: #ff9292;
+  --radius: 9px;
+  color: #f1f5f9;
+  background: var(--background);
+  font-variant-numeric: tabular-nums;
+  --rail: 228px;
+  --pad: clamp(16px, 2.6vw, 48px);
+}
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+h1 {
+  font-size: 25px;
+}
+h2 {
+  font-size: 18px;
+}
+h3 {
+  font-size: 16px;
+}
+strong {
+  font-size: 24px;
+}
+p {
+  font-size: 14px;
+}
+small {
+  color: var(--muted);
+}
+button,
+select,
+input:not([type="checkbox"], [type="range"]),
+textarea {
+  border-radius: 7px;
+  border-color: var(--edge);
+  max-width: 100%;
+  min-width: 0;
+}
+button {
+  background: var(--raised);
+  padding: 9px 13px;
+  gap: 8px;
+  min-height: 38px;
+}
+button:enabled:hover {
+  filter: none;
+  background: var(--hover);
+}
+button.green {
+  background: var(--mint);
+  color: #092418;
+}
+button.green:enabled:hover {
+  background: #77ec9f;
+}
+button:disabled {
+  opacity: 0.6;
+}
+button[aria-pressed="true"] {
+  background: #274366;
+  color: #d1e7ff;
+}
+article {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+[role="alert"] {
+  color: #ffcece;
+  background: #442324;
+  padding: 12px;
+  border-radius: 6px;
+}
+[role="status"]:not(:empty) {
+  display: block;
+  color: var(--blue);
+  padding: 12px;
+}
+aside {
+  width: var(--rail);
+  padding: 18px 12px 12px;
+  background: var(--sidebar);
+}
+.logo {
+  font-size: 20px;
+  margin: 0 10px 14px;
+  gap: 8px;
+}
+.logo svg {
+  width: 29px;
+}
+nav {
+  gap: 8px;
+}
+.groupname {
+  margin: 12px 11px 6px;
+  text-transform: uppercase;
+  font-weight: 650;
+  letter-spacing: 1.35px;
+  font-size: 10px;
+}
+nav button {
+  width: 100%;
+  height: 38px;
+  padding: 8px 10px;
+  gap: 11px;
+  font-size: 13px;
+  font-weight: 520;
+}
+nav button.active,
+nav button.active:hover {
+  color: #85efae;
+  background: #18332a;
+  box-shadow: inset 2px 0 var(--mint);
+}
+nav button span,
+.person span,
+.account span,
+.gameRow small {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+nav button svg.lucide {
+  width: 17px;
+}
+.person {
+  flex-shrink: 0;
+}
+.person b {
+  border-radius: 9px;
+  padding: 9px 12px;
+}
+main {
+  margin-left: var(--rail);
+}
+header {
+  padding: 0 var(--pad);
+  height: 66px;
+  border-color: var(--edge);
+}
+.collapseNav,
+.hamb {
+  padding: 6px;
+  background: none;
+  color: var(--text);
+  border: 0;
+}
+.source {
+  background: none;
+  font-size: 12px;
+  color: var(--blue);
+  padding: 0;
+  white-space: nowrap;
+}
+.source:before {
+  content: "";
+  display: inline-block;
+  vertical-align: 2px;
+  margin-right: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pages {
+  max-width: 1480px;
+  padding: 24px var(--pad);
+}
+.training {
+  padding: 12px var(--pad);
+  gap: clamp(20px, 2vw, 40px);
+  max-width: 1480px;
+  grid-template-columns: minmax(0, min(100%, calc(100dvh - 176px))) clamp(
+      308px,
+      26vw,
+      396px
+    );
+}
+.bar,
+.mode {
+  height: 40px;
+}
+.mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mode select {
+  color: var(--blue);
+  font-size: 14px;
+}
+.side article {
+  margin-bottom: 12px;
+}
+.side article:first-of-type {
+  background: transparent;
+  border: 0;
+  padding: 14px 0 10px;
+}
+.side .progress {
+  margin: 10px 0;
+}
+.progress i {
+  height: 4px;
+}
+.side .reason {
+  border: none;
+  background: none;
+  padding: 10px 0;
+}
+.reason h3 {
+  font-size: 14px;
+  color: #cad3e0;
+}
+.timer {
+  font:
+    500 15px ui-monospace,
+    monospace;
+  color: #d5e3f7;
+}
+.board {
+  touch-action: none;
+  aspect-ratio: 1;
+  border-radius: 6px;
+}
+.promote {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  inset: 12% 7% auto;
+}
+.tiles article {
+  border: none;
+}
+.tiles small {
+  margin-bottom: 6px;
+}
+.recharts-wrapper {
+  font-size: 12px;
+}
+.recharts-cartesian-axis-tick-value {
+  fill: var(--text);
+}
+.heat {
+  grid-template-columns: repeat(12, minmax(0, 22px));
+  gap: 4px;
+}
+.bounded {
+  max-height: 455px;
+  overflow: auto;
+}
+.today h2 {
+  margin: 0 !important;
+}
+.today {
+  padding: 16px 20px;
+}
+.view2 article:not(:first-child),
+.view4 article {
+  max-height: 420px;
+  overflow: auto;
+}
+.pages article > .line + .line {
+  border-top: 1px solid #28303c;
+}
+.view3,
+.view4,
+.view6 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+  align-items: start;
+}
+.view3 article:first-child,
+.view4 article:first-child,
+.view6 > [role="status"],
+.view6 > .controls {
+  grid-column: 1/-1;
+}
+.view6 label {
+  justify-content: flex-start;
+  text-transform: none;
+}
+.view6 .controls > * {
+  flex: 1 1 150px;
+}
+details {
+  padding: 12px 0;
+  border-top: 1px solid var(--edge);
+}
+summary {
+  font-weight: 550;
+}
+details[open] > summary {
+  margin-bottom: 12px;
+  color: var(--blue);
+}
+progress {
+  accent-color: var(--blue);
+  width: 20%;
+  height: 9px;
+  margin-inline: 10px;
+}
+.gameRow {
+  display: grid;
+  grid-template-columns: 2fr 1.4fr 1fr 0.6fr 1fr;
+  text-align: left;
+  justify-content: start;
+  width: 100%;
+  background: none;
+  border: none;
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+  padding: 14px 4px;
+}
+.gameRow span {
+  min-width: 0;
+}
+.gameRow small {
+  margin-top: 4px;
+}
+.gameRow span:last-child {
+  color: var(--blue);
+}
+.controls label {
+  margin: 0;
+}
+.controls {
+  gap: 8px;
+}
+.view7 > .controls,
+.gameDetail > .controls {
+  margin-top: 0;
+}
+.study {
+  display: grid;
+  grid-template-columns: minmax(0, min(100%, calc(100dvh - 245px))) minmax(
+      300px,
+      1fr
+    );
+  gap: 24px;
+  align-items: start;
+}
+.gameDetail .study {
+  grid-template-columns: minmax(0, min(100%, calc(100dvh - 315px))) minmax(
+      300px,
+      1fr
+    );
+}
+.studyboard {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.studyboard .controls {
+  justify-content: center;
+  margin: 8px 0 0;
+}
+.study > div + div {
+  min-width: 0;
+}
+.study > div + div > button {
+  display: inline-flex;
+  margin: 6px 6px 4px 0;
+}
+.study button[title] {
+  min-height: 4px;
+  border: 0;
+  border-radius: 2px;
+}
+.moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 145px;
+  overflow: auto;
+}
+.moves button,
+.notation {
+  font-family: ui-monospace, monospace;
+}
+.calculation textarea {
+  min-height: 110px;
+  font-size: 16px;
+}
+.calculation h3 {
+  margin-top: 12px;
+  color: var(--blue);
+  font-size: 19px;
+}
+.match {
+  color: var(--mint);
+}
+.alternative {
+  color: var(--blue);
+}
+.miss {
+  color: var(--danger);
+}
+.unknown {
+  color: var(--muted);
+}
+@media (min-width: 1101px) {
+  .compact {
+    --rail: 72px;
+  }
+  .compact aside span,
+  .compact nav small,
+  .compact .person svg {
+    display: none;
+  }
+  .compact nav button,
+  .compact .person {
+    justify-content: center;
+  }
+  .compact nav {
+    gap: 16px;
+  }
+}
+@media (max-height: 820px) {
+  aside {
+    padding-top: 10px;
+  }
+  .logo {
+    margin-bottom: 4px;
+  }
+  .groupname {
+    margin-top: 6px;
+  }
+  nav {
+    gap: 4px;
+  }
+  nav button {
+    height: 35px;
+    min-height: 34px;
+  }
+}
+@media (max-width: 1100px) {
+  main {
+    margin: 0;
+  }
+  .collapseNav {
+    display: none;
+  }
+  .study {
+    gap: 16px;
+  }
+  .view6 {
+    display: block;
+  }
+}
+@media (max-width: 860px) {
+  .training,
+  .study {
+    display: block;
+    max-width: 640px;
+    margin: auto;
+  }
+  .view3,
+  .view4 {
+    display: block;
+  }
+  .pair {
+    display: block;
+  }
+  .tiles {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .side {
+    display: flex;
+    flex-direction: column;
+  }
+  .side article:nth-child(3) {
+    order: -1;
+    margin-top: 8px;
+  }
+  .mode {
+    order: 0;
+  }
+  .side article:first-of-type {
+    padding: 4px 0;
+    margin-bottom: 0;
+  }
+  .gameRow {
+    grid-template-columns: 1fr 1fr;
+  }
+  .gameRow span:first-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 600px) {
+  header {
+    height: 56px;
+    padding: 0 12px;
+  }
+  h1 {
+    font-size: 19px;
+    letter-spacing: -0.5px;
+  }
+  h2 {
+    font-size: 17px;
+  }
+  .source {
+    font-size: 11px;
+  }
+  .hamb {
+    padding: 0;
+  }
+  .training {
+    padding: 0 10px 12px;
+  }
+  .bar {
+    height: 36px;
+  }
+  .pages {
+    padding: 14px 10px;
+  }
+  article {
+    padding: 14px;
+  }
+  .side article:nth-child(3) {
+    margin-bottom: 0;
+  }
+  .side .reason {
+    padding: 4px 0;
+  }
+  .tiles {
+    grid-template-columns: 1fr 1fr;
+  }
+  .tiles article {
+    margin-bottom: 4px;
+  }
+  button,
+  nav button,
+  select {
+    min-height: 42px;
+  }
+  .mode select {
+    min-height: 36px;
+  }
+  .studyboard {
+    margin-bottom: 12px;
+  }
+  .study > div + div > button {
+    margin-right: 2px;
+  }
+  .calculation,
+  .gameDetail {
+    padding: 0;
+    border: none;
+    background: none;
+  }
+  .calculation textarea {
+    min-height: 78px;
+    margin: 4px 0;
+  }
+  .study .controls {
+    margin: 6px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0s !important;
+    transition: none !important;
+  }
+}
+
+.evalPlot {
+  display: grid;
+  grid-template-rows: 40px 40px;
+  gap: 2px;
+  grid-auto-columns: minmax(26px, 1fr);
+  overflow-x: auto;
+  background: linear-gradient(
+    transparent 49%,
+    var(--edge) 49%,
+    var(--edge) 51%,
+    transparent 51%
+  );
+  margin-bottom: 12px;
+}
+.evalPlot button[title] {
+  width: 100%;
+  height: 82px;
+  position: relative;
+  background: transparent;
+  min-height: 82px;
+}
+.evalPlot button[title]:hover {
+  background: #ffffff0a;
+}
+.evalPlot button i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: 2px;
+}
+.evalPlot button[aria-pressed="true"] i {
+  box-shadow: inset 0 0 0 2px white;
+}
+.score {
+  color: var(--blue);
+  display: inline-block;
+  min-width: 54px;
+}
+.gameDetail h3 {
+  margin-top: 14px;
+}
+@media (max-width: 1100px) {
+  body:has(aside.open) {
+    overflow: hidden;
+  }
+}
+@media (max-width: 600px) {
+  .today > div {
+    order: -1;
+    width: 100%;
+  }
+  .today button {
+    flex: 1;
+  }
+  .view10 .line > div,
+  .view10 form {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .view10 input,
+  .view10 label {
+    min-width: 0;
+  }
+}

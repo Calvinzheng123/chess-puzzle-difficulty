@@ -227,3 +227,50 @@ The following status supersedes the earlier step-by-step continuation notes. The
 3. Collect independently annotated completed positions for src/tactics.py and tests/test_history.py. Audit false positives for sacrifice and deflection. Recheck the allowlist in src/personalization.py and bump the analysis cache version when evidence rules change. Preserve both existing motif reports.
 4. Run the commands in docs/evaluation.md with new output names. Compare adaptive game-history weights against M2 and M4, especially at 500 attempts. Measure the actual application path including snapshot construction and the lazy index. Separate simulation seeds from fitted model seeds. Use only frozen, consented histories for observational follow-up.
 5. Extend tests/test_calculation.py for deeper branching alternatives and complete a loopback-only Compose end-to-end check with temporary volumes before claiming stack compatibility. Record actual results here. Do not push or deploy without a new request.
+
+## Product quality iteration
+1. Baseline complete on commit 7748832. All 137 tracked files matched Desktop. 54 tests passed, 373 warnings, TypeScript and Vite built. Exercised the ten routes in Chrome at nine viewport sizes with isolated demo and real-profile fixtures. See docs/ui_audit.md. Continue with responsive layouts and state handling.
+2. Design system, board interactions and product refinement.
+3. Event chronology, imports and integrity.
+4. Adaptive sources and independent annotation audit.
+5. Preparation and longitudinal measurement.
+6. Serving benchmarks.
+7. Visual, functional and container validation with portfolio documentation.
+
+
+### Quality 2 — visual refinement
+Revised frontend/src shell, design tokens, practice, Dashboard, Accounts, My Games, Tactical and Calculation. Hash routes, compact navigation, input guards and keyboard controls. Production build passed. Chrome captured 140 states before and after across nine sizes. At 1366×768 the training document changed from 801 to 762 px. No horizontal body overflow measured in the second matrix. Continue testing focus, account flows and charts. Next verify batch cutoffs in replay and integration boundaries.
+
+
+### Quality 3 — event and provider verification
+Added nullable decision_at, kept legacy rows, corrected presented_at to display and made replay use prediction cutoff. Browser exposure, first action, first submitted move and terminal events are distinct. Added tests/test_events.py batch and dynamic regression, src/public_check.py and disposable Make targets. 55 Python tests passed. Public profile reads and one game export succeeded. Private OAuth remains to be checked with consent. Continue with held-out simulation and independent tactical audit.
+
+### Quality 4 — research
+Added src/gating.py, expanded src/cross_study.py, weighted Explorer and ranking options and src/heldout.py. Four versioned reports in docs/study/v2 cross seeds 117 and 241 with means 1250 and 1550. M4 averaged 38.83% weak exposure and M7 38.51%. Keep fixed defaults. The 256-puzzle smoke protocol supports the new 250-history level with horizon three. Corrected the smoke expectation to 50 cells and all three protocol tests passed. The 5,000-position independent annotation run has no manual gold standard. Continue with optional planning and unseen assessments.
+
+
+### Quality 5 — training
+Added app/preparation.py, migration 6, Plan.tsx, weekly pool exclusion, daily controls and tests/test_preparation.py. Seven preparation and game tests passed and production build passed. Completion is manually recorded. Weekly measurement uses a four-week pool. Historical conversion and recurrence remain separate from the in-app summary. Next benchmark the real HTTP route with synthetic fixtures.
+
+
+### Quality 6 — latency
+src/serving_study.py benchmarks the real route with temporary synthetic fixtures. Median warm response 47.60 → 42.45 ms at 10k puzzles, 1k attempts and 500 games. Short-circuited dynamic MMR after the first choice and batched geometry transforms. Multi-query FAISS did not complete reliably in this local worker, so searches stay single-query. Peak memory increased. Larger catalogs need separate inputs. Continue with final visual checks and docs.
+
+### Quality 7 — browser QA and engineering verification, 2026-12-19
+
+This entry supersedes earlier continuation notes. The first remaining product milestone was final quality assurance. Changes are in the local Desktop checkout based on 7748832. No push or deployment.
+
+- Read the existing audit and reran the built application before further frontend work. The first desktop visual check detected a resized analysis board. Inspection confirmed that the smaller board kept its controls in view. Replaced raw UCI and mate sentinels with SAN and mate distances, removed the empty graph, gave graph turns full-height hit areas and added keyboard and touch checks. Corrected duplicate chart dates, mobile drawer focus restoration, count labels and long names. See [before and after](docs/ui_audit.md).
+- Final exploratory pass covered 158 screens at nine viewport sizes including Training Plan, game analysis and calculation. No measured horizontal overflow, console errors or failed HTTP responses in that pass. Desktop and phone grids in frontend/tests/visual-*.json cover 22 rendered states. Reviewed the changed screenshots before accepting the baseline. The grids supplement direct inspection. Actual devices, cross-browser rendering and every error state remain unverified.
+- Added in-app repeat retention and later game conversion in app/preparation.py and Plan.tsx. Repeated positions and unseen assessments remain separate. Manual completion and limited four-week assessment pools are intentional limitations. No causal claims or private study data.
+- Updated README, docs/architecture.md, docs/data_dictionary.md, docs/design_system.md, docs/evaluation.md, docs/integration_validation.md, docs/otb_training.md, docs/performance.md, docs/personalization.md, docs/research.md, docs/ui_audit.md, docs/quality and docs/study/v2. Historical experiment artifacts remain unchanged.
+- In the longer 12k puzzle, 10k attempt and 2k synthetic game probe the default native worker exited 139. One OpenMP thread completed. A scoped FAISS single-query limit in src/retrieval.py and src/personalization.py completed the 30-request and five-request repeats with no environment override. tests/test_rank.py checks restoration including failure. The root native-library cause is unconfirmed. The final 10k benchmark median was 40.91 ms warm versus 47.60 before. Cold latency and peak memory rose to 1,414.32 ms and 403 MiB. See the linked raw reports in docs/performance.md.
+- Docker Compose configuration passed. Both images built locally. Checked disposable backend startup, Stockfish availability and nginx syntax. An isolated Compose check initially returned 502 during startup. Added health-dependent ordering in compose.yaml, then verified first-request success for the proxied API and frontend with an internal network, no published ports and no mounted personal volume. Test containers were removed.
+- Desktop validation ran make lint across 61 Python files. make test passed 63 Python tests in 14.17 s with 413 warnings, including dependency deprecations and existing short neural-network convergence warnings. TypeScript and the Vite production build passed. Local document links checked. TEST_ENGINE=1 BUILT_DEMO=1 make browser passed all six Chrome tests in 24.9 s in the Desktop checkout without updating snapshots.
+
+#### Remaining work in priority order
+
+1. Reproduce from the repository root with `make lint test`, then `TEST_ENGINE=1 BUILT_DEMO=1 make browser` with local Chrome and Stockfish. Inspect frontend/test-results before updating a baseline. For an isolated manual run use `make validate-local`. Verify drag, promotion, long-SAN and drawer focus on physical touch devices and a second browser. Keep screenshot tests independent of personal profiles.
+2. Run the consent-only steps in docs/integration_validation.md when authorized. Private OAuth, keyring persistence and real puzzle activity remain mock-verified. Without authorization proceed to the next item.
+3. Use `.venv/bin/python -m src.heldout --size 5000 --seed 93 --manual private/labels.json --output artifacts/adjudication.json` after obtaining independent judgments. Keep unsupported themes out of the ranking allowlist. No manually adjudicated results yet.
+4. Extend the serving probe with a larger authorized catalog for 100k and 500k and separate SQL, model and serialization timers. Retest native thread handling on Linux and macOS. Preserve all current reports by using fresh output names. Validate real retention, unseen transfer and time-control effects only on consented longitudinal data. No hosted CI result or external deployment is claimed.

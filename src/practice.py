@@ -45,6 +45,7 @@ def init_history(db):
     existing = {r[1] for r in db.execute("PRAGMA table_info(interactions)")}
     for name, kind in dict(
         presented_at="TEXT",
+        decision_at="TEXT",
         session_id="TEXT",
         duration="REAL",
         hints="INTEGER DEFAULT 0",
@@ -114,6 +115,7 @@ def append_result(
     simulated_at=None,
     session_id=None,
     presented_at=None,
+    decision_at=None,
     duration=None,
     hints=0,
     tries=1,
@@ -136,6 +138,10 @@ def append_result(
         presented_at.utcoffset() is None or presented_at > when
     ):
         raise ValueError("Presentation must precede completion")
+    if decision_at and (
+        decision_at.utcoffset() is None or decision_at > (presented_at or when)
+    ):
+        raise ValueError("Decision must precede exposure")
     last = db.execute(
         "SELECT max(attempted_at) FROM interactions WHERE player=? AND source=?",
         (player, source),
@@ -161,8 +167,8 @@ def append_result(
     )
     db.execute(
         """INSERT INTO interactions
-        (player,source,puzzle,attempted_at,solved,puzzle_rating,elo_before,elo_after,themes_before,session_id,duration,hints,tries,presented_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (player,source,puzzle,attempted_at,solved,puzzle_rating,elo_before,elo_after,themes_before,session_id,duration,hints,tries,presented_at,decision_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             player,
             source,
@@ -178,6 +184,7 @@ def append_result(
             hints,
             tries,
             presented_at.isoformat() if presented_at else None,
+            decision_at.isoformat() if decision_at else None,
         ),
     )
     return after

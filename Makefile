@@ -38,3 +38,11 @@ frontend:
 demo:
 	npm run build --prefix frontend
 	$(PY) -m uvicorn app.demo:create_demo --factory --no-access-log --host 127.0.0.1 --port 5173
+
+.PHONY: validate-local validate-public
+validate-local:
+	npm run build --prefix frontend
+	mkdir -p artifacts
+	CHESS_DB=$$(mktemp -d artifacts/validation.XXXXXX)/validation.sqlite $(PY) -m uvicorn app.demo:create_demo --factory --no-access-log --host 127.0.0.1 --port 5173
+validate-public:
+	$(PY) -m src.public_check --public

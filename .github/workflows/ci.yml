@@ -16,5 +16,6 @@ jobs:
       - run: make install
       - run: make lint test
       - run: cd frontend && npx playwright install --with-deps chromium
-      - run: make browser
+      - run: BUILT_DEMO=1 make browser
+      - run: docker compose config --quiet
       - run: docker compose build

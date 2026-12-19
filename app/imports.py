@@ -508,6 +508,8 @@ def routes(api, connect):
                         False,
                         (
                             "connected_accounts",
+                            "preparation",
+                            "plan_days",
                             "history_games",
                             "external_puzzle_attempts",
                             "sync_jobs",

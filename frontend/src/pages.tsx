@@ -54,12 +54,43 @@ function Chart({
     </ResponsiveContainer>
   );
 }
-export function Dashboard({ stats }: { stats: Stats }) {
-  const h = stats.history;
+export function Dashboard({
+  stats,
+  due,
+  go,
+}: {
+  stats: Stats;
+  due: number;
+  go: (n: number) => void;
+}) {
+  const [period, change] = useState(0);
+  const h = stats.history.filter(
+    (e) =>
+      !period || Date.parse(e.attempted_at) >= Date.now() - period * 86400000,
+  );
+  const range = (
+    <select
+      aria-label="Practice period"
+      value={period}
+      onChange={(e) => change(+e.target.value)}
+    >
+      {[0, 7, 30, 90].map((n) => (
+        <option key={n} value={n}>
+          {n ? n + " days" : "All time"}
+        </option>
+      ))}
+    </select>
+  );
   if (!h.length)
     return (
       <article>
-        Complete a puzzle to see your rating history and tactical performance.
+        {range}
+        <p>
+          {stats.history.length
+            ? "No practice in this period."
+            : "Complete a puzzle to see your rating history and tactical performance."}
+        </p>
+        <button onClick={() => go(0)}>Start training</button>
       </article>
     );
   const times = h.flatMap((e) => (e.duration === null ? [] : [e.duration]));
@@ -69,6 +100,9 @@ export function Dashboard({ stats }: { stats: Stats }) {
     let d = e.attempted_at.slice(0, 10);
     daily[d] = (daily[d] || 0) + 1;
   });
+  const dailyRatings = Array.from(
+    new Map(h.map((e) => [e.attempted_at.slice(0, 10), e])).values(),
+  );
   const end = new Date(h.at(-1)!.attempted_at).getTime();
   const themes = Object.entries(stats.skills).sort(
     (a, b) => b[1].attempts - a[1].attempts,
@@ -92,28 +126,56 @@ export function Dashboard({ stats }: { stats: Stats }) {
         ))}
       </div>
       <article>
-        <h2>Rating history</h2>
-        <Chart data={h.map((e) => ({ ...e, label: date(e.attempted_at) }))} />
+        <div className="line">
+          <h2>Rating history</h2>
+          {range}
+        </div>
+        <Chart
+          data={dailyRatings.map((e) => ({
+            ...e,
+            label: e.attempted_at.slice(5, 10),
+          }))}
+        />
+        <small>Last rating each practice day · UTC</small>
+      </article>
+      <article className="line today">
+        <button onClick={() => go(10)}>Training plan</button>
+        <div>
+          <h2>Today’s practice</h2>
+          <small>
+            {due} reviews due · {Math.round(stats.elo - h[0].elo_after)} rating
+            change since first result in period
+          </small>
+        </div>
+        <button className="green" onClick={() => go(due ? 2 : 0)}>
+          {due ? "Review puzzles" : "Train now"}
+          <ArrowRight />
+        </button>
       </article>
       <div className="pair">
         <article>
-          <h2>Tactical performance</h2>
+          <h2>Tactical performance · all time</h2>
           <p>Theme Elo relative to your global rating</p>
           {!themes.length && "No tracked themes yet."}
-          {themes.map(([t, s]) => (
-            <div className="line" key={t}>
-              <span>
-                {t} · {s.solved}/{s.attempts}
-              </span>
-              <meter min={-400} max={400} value={s.elo - stats.elo} />
-              <b>{Math.round(s.elo)}</b>
-            </div>
-          ))}
+          <div className="bounded">
+            {themes.map(([t, s]) => (
+              <div className="line" key={t}>
+                <span>
+                  {t} · {s.solved}/{s.attempts}
+                </span>
+                <meter min={-400} max={400} value={s.elo - stats.elo} />
+                <b>{Math.round(s.elo)}</b>
+              </div>
+            ))}
+          </div>
         </article>
         <div>
           <article>
             <h2>Activity</h2>
-            <p>Last 84 days ending {date(h.at(-1)!.attempted_at)} · UTC</p>
+            <p>
+              Activity in range · 84 days ending {date(h.at(-1)!.attempted_at)}{" "}
+              · UTC
+            </p>
             <div className="heat">
               {Array.from({ length: 84 }, (_, i) => {
                 const d = new Date(end - (83 - i) * 86400000)
@@ -206,7 +268,8 @@ export function Reviews({
             .map((r) => (
               <div key={r.puzzle} className="line">
                 <b>#{r.puzzle}</b>
-                {r.outcome} · {r.total} attempts <span>{date(r.next_at)}</span>
+                {r.outcome} · {r.total} {r.total === 1 ? "attempt" : "attempts"}{" "}
+                <span>{date(r.next_at)}</span>
               </div>
             ))}
         </article>
@@ -226,20 +289,26 @@ export function Reviews({
     </>
   );
 }
-export function Explorer({ get }: { get: (alg: string) => Promise<Rec[]> }) {
+export function Explorer({
+  get,
+}: {
+  get: (alg: string, weighting: string) => Promise<Rec[]>;
+}) {
+  const [weighting, weights] = useState("fixed");
   const [alg, set] = useState("mmr"),
     [list, show] = useState<Rec[]>([]),
     [error, fail] = useState("");
   useEffect(() => {
     let valid = true;
+    fail("");
     show([]);
-    get(alg)
+    get(alg, weighting)
       .then((r) => valid && show(r))
-      .catch((e) => fail(e.message));
+      .catch((e) => valid && fail(e.message));
     return () => {
       valid = false;
     };
-  }, [alg]);
+  }, [alg, weighting]);
   return (
     <>
       <article>
@@ -259,6 +328,19 @@ export function Explorer({ get }: { get: (alg: string) => Promise<Rec[]> }) {
             </option>
           ))}
         </select>{" "}
+        {alg === "mmr" && (
+          <select
+            aria-label="Source weighting"
+            value={weighting}
+            onChange={(e) => weights(e.target.value)}
+          >
+            {["fixed", "count", "theme", "confidence"].map((w) => (
+              <option key={w} value={w}>
+                {w} weighting
+              </option>
+            ))}
+          </select>
+        )}
         {error}
       </article>
       {list.map((r) => (
@@ -274,6 +356,13 @@ export function Explorer({ get }: { get: (alg: string) => Promise<Rec[]> }) {
           <p>
             {r.reason} · {r.analysis!.sources.join(", ")} ·{" "}
             {r.analysis!.version}
+            {r.analysis!.weights &&
+              Object.entries(r.analysis!.weights).map(([theme, w]) => (
+                <small key={theme}>
+                  {theme} · games {pct(w.game)} · puzzles {pct(w.puzzles)} ·
+                  prior {pct(w.prior)}
+                </small>
+              ))}
           </p>
           <div className="flex flex-wrap gap-4">
             {Object.entries(r.analysis!.components).map(([key, v]) => (
@@ -297,7 +386,9 @@ export function Preferences({
   const [s, set] = useState(config),
     [profiles, load] = useState<Profile[]>([]);
   useEffect(() => {
-    api<Profile[]>("/users").then(load);
+    api<Profile[]>("/users")
+      .then(load)
+      .catch(() => load([]));
   }, []);
   return (
     <article className="form">
@@ -321,6 +412,8 @@ export function Preferences({
                 ? initial
                 : {
                     ...s,
+                    theme: undefined,
+                    objective: "balanced",
                     mode: "adaptive",
                     source: "real",
                     player: e.target.value.slice(5),

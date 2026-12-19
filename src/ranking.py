@@ -6,6 +6,7 @@ import math
 import json
 from pathlib import Path
 import pandas as pd
+from src.gating import blend
 from src.practice import expected_score
 from src.solve_model import predict
 from src.retrieval import nearest, target_rating
@@ -25,7 +26,9 @@ ALGORITHMS = (
 )
 
 
-def rerank(rows, index, size, strength, cap, explore, review_cap, previous=()):
+def rerank(
+    rows, index, size, strength, cap, explore, review_cap, previous=(), first_only=False
+):
     chosen = []
     counts = Counter()
     pool = list(rows)
@@ -53,6 +56,8 @@ def rerank(rows, index, size, strength, cap, explore, review_cap, previous=()):
             key=lambda r: (1 - strength) * r["score"] - strength * similarity[r["id"]],
         )
         chosen.append(pick)
+        if first_only:
+            break
         pool.remove(pick)
         counts.update(pick["themes"])
         review_cap -= pick["review"]
@@ -142,9 +147,20 @@ def rank(
         stats = dict(ms=(time.perf_counter() - start) * 1000)
     else:
         pools, stats = index.candidates(state, target, cfg["quotas"], seed)
+    theme = cfg.get("theme")
+    if theme and algorithm == "mmr" and mode != "review":
+        pools = {
+            pid: ["theme"]
+            for pid in nearest(index.by_theme.get(theme, []), r, state.seen, 200)
+        }
     matches = {}
     ctx = cfg.get("context") if algorithm == "mmr" and mode != "review" else None
-    if ctx and (ctx["profile"] or ctx["seen"] or ctx["objective"] != "balanced"):
+    if ctx and (
+        ctx["profile"]
+        or ctx["history"]
+        or ctx["seen"]
+        or ctx["objective"] != "balanced"
+    ):
         from src.personalization import personalize
 
         matches = personalize(index, ctx, pools, state, weights)
@@ -157,6 +173,13 @@ def rank(
             weights["exploration"] += 0.7
     else:
         ctx = None
+    method = cfg.get("weighting", "fixed")
+    adaptive = ctx and method != "fixed"
+    if adaptive:
+        weights["evidence"] = weights.pop("weakness", 0) + weights.pop("game", 0)
+    if theme and mode != "review":
+        pools = {k: v for k, v in pools.items() if theme in catalog[k].motifs}
+        due = [i for i in due if i in catalog and theme in catalog[i].motifs]
     if mode == "review":
         pools = {}
     if algorithm == "mmr" or mode == "review":
@@ -189,6 +212,14 @@ def rank(
             novelty=f["novelty"],
             exploration=float("explore" in sources),
         )
+        evidence = {}
+        if adaptive:
+            for tag in sorted(p.motifs):
+                if tag in ctx["profile"]:
+                    evidence[tag] = blend(
+                        method, state.n + len(ctx["seen"]), ctx["profile"][tag]
+                    )
+            comp["evidence"] = max((v[0] for v in evidence.values()), default=0.5)
         if ctx:
             for k in ("game", "weakness"):
                 comp[k] = max(
@@ -238,6 +269,7 @@ def rank(
                 probability=prob,
                 target=target,
                 score=score,
+                weights={tag: v[1] for tag, v in evidence.items()},
                 link=matches.get(pid),
                 components=comp,
                 sources=sources,
@@ -258,6 +290,7 @@ def rank(
             cfg["exploration"],
             size if mode == "review" else size // 4,
             cfg.get("previous", ()),
+            cfg.get("first_only", False),
         )
     for pos, row in enumerate(rows[:size], 1):
         row["position"] = pos

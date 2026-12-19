@@ -4,6 +4,8 @@ import { api } from "./client";
 type Exercise = { fen: string; id: string; started: string; seconds: number };
 type Line = { frames: string[]; san: string[] };
 type Grade = {
+  checks?: (boolean | null)[];
+  alternative: boolean | null;
   date?: string;
   first: boolean | null;
   verdict: string;
@@ -50,9 +52,11 @@ function Clock({ x }: { x: Exercise }) {
   );
 }
 export function Calculation({
+  preset = "line",
   player,
   source,
 }: {
+  preset?: string;
   player: string;
   source: string;
 }) {
@@ -60,7 +64,7 @@ export function Calculation({
   const [exercise, set] = useState<Exercise>(),
     [result, grade] = useState<Grade>(),
     [past, list] = useState<Grade[]>([]),
-    [mode, choose] = useState("line"),
+    [mode, choose] = useState(preset),
     [seconds, time] = useState(180),
     [line, type] = useState(""),
     [evaluation, assess] = useState("unsure"),
@@ -83,7 +87,8 @@ export function Calculation({
         const next = await api<Exercise>(root, {
           source,
           seconds,
-          mixed: mode !== "line",
+          weekly: mode === "weekly",
+          mixed: mode === "mixed" || mode === "saved",
           saved: mode === "saved",
         });
         set(next);
@@ -104,16 +109,24 @@ export function Calculation({
     : [];
   const fen = frames[step] || exercise?.fen;
   return (
-    <article>
+    <article className="calculation">
       <h2>OTB calculation</h2>
       {(!exercise || result) && (
         <div className="controls">
-          <select value={mode} onChange={(e) => choose(e.target.value)}>
+          <select
+            aria-label="Exercise type"
+            value={mode}
+            onChange={(e) => choose(e.target.value)}
+          >
+            {source === "real" && (
+              <option value="weekly">Weekly assessment</option>
+            )}
             <option value="line">Full variation</option>
             <option value="mixed">Find the Best Move</option>
             <option value="saved">Find the Best Move · saved</option>
           </select>
           <select
+            aria-label="Time limit"
             value={seconds}
             onChange={(e) => time(Number(e.target.value))}
           >
@@ -130,13 +143,13 @@ export function Calculation({
       )}
       {error && <p role="alert">{error}</p>}
       {fen && (
-        <div
-          style={{ display: "flex", flexWrap: "wrap", gap: 24, marginTop: 16 }}
-        >
-          <div style={{ width: "min(460px,100%)" }}>
+        <div className="study">
+          <div className="studyboard">
             <Chessboard
               options={{
                 position: fen,
+                lightSquareStyle: { backgroundColor: "#e6ecdc" },
+                darkSquareStyle: { backgroundColor: "#73998b" },
                 boardOrientation:
                   (frames[0] || exercise?.fen)?.split(" ")[1] === "w"
                     ? "white"
@@ -152,18 +165,19 @@ export function Calculation({
                 <Clock x={exercise} />
                 <p>
                   {fen.split(" ")[1] === "w" ? "White" : "Black"} to move ·{" "}
-                  {mode === "line"
+                  {mode === "line" || mode === "weekly"
                     ? "Calculate both sides without moving pieces."
                     : "Choose one move."}
                 </p>
                 <textarea
                   aria-label="SAN variation"
-                  placeholder="SAN variation"
+                  placeholder="SAN for both sides, e.g. 1. e4 e5 2. Nf3"
                   value={line}
                   onChange={(e) => type(e.target.value)}
                 />
                 <p>Evaluate the starting position for the side to move</p>
                 <select
+                  aria-label="Position evaluation"
                   value={evaluation}
                   onChange={(e) => assess(e.target.value)}
                 >
@@ -171,7 +185,11 @@ export function Calculation({
                     <option key={v}>{v}</option>
                   ))}
                 </select>
-                <button disabled={busy || !line.trim()} onClick={run}>
+                <button
+                  className="green full"
+                  disabled={busy || !line.trim()}
+                  onClick={run}
+                >
                   Submit variation
                 </button>
               </>
@@ -179,6 +197,31 @@ export function Calculation({
             {result && (
               <>
                 <h3>{result.verdict}</h3>
+                <p className="notation">
+                  {result.submitted.san.map((m, i) => (
+                    <span
+                      key={i}
+                      className={
+                        i < result.prefix
+                          ? "match"
+                          : result.checks?.[i] != null
+                            ? result.checks[i]
+                              ? "alternative"
+                              : "miss"
+                            : "unknown"
+                      }
+                    >
+                      {m}{" "}
+                    </span>
+                  ))}
+                </p>
+                <p>
+                  {result.prefix <
+                  Math.min(result.depth, result.reference.san.length)
+                    ? "First difference at ply " + (result.prefix + 1)
+                    : "No difference in shared moves"}{" "}
+                  · evaluation accuracy {describe(result.accurate)}
+                </p>
                 <p>
                   First move · {describe(result.first)} · prefix {result.prefix}{" "}
                   of {result.depth} submitted plies · defense{" "}
@@ -191,7 +234,8 @@ export function Calculation({
                   {result.evaluation} / {result.estimate || "ungraded"}
                 </p>
                 <p>
-                  Only the first deviation is evaluated.{" "}
+                  Green matches · blue accepted · red outside tolerance · gray
+                  ungraded.{" "}
                   {result.delta !== null &&
                     "Difference " + result.delta + " cp"}
                 </p>

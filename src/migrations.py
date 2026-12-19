@@ -64,3 +64,8 @@ MIGRATIONS.append("""
 CREATE TABLE calculations(id TEXT PRIMARY KEY,player TEXT,source TEXT,position_id INTEGER REFERENCES game_positions(id) ON DELETE CASCADE,puzzle TEXT,fen TEXT,reference TEXT,started TEXT,seconds INTEGER,submitted TEXT,grade TEXT,FOREIGN KEY(player,source) REFERENCES profiles);
 CREATE INDEX calculation_history ON calculations(player,source,started);
 """)
+MIGRATIONS.append("""
+CREATE TABLE preparation(player TEXT PRIMARY KEY,settings TEXT NOT NULL);
+CREATE TABLE plan_days(player TEXT,day TEXT,task TEXT,reason TEXT,done INTEGER DEFAULT 0,PRIMARY KEY(player,day));
+CREATE TABLE assessment_pool(player TEXT,puzzle TEXT,slot INTEGER,exercise TEXT UNIQUE REFERENCES calculations(id),PRIMARY KEY(player,puzzle));
+""")

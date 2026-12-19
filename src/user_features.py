@@ -24,8 +24,15 @@ def describe(catalog, engine=None):
 
 
 def events(db, source, player=None):
-    query = """SELECT event_id,player,puzzle,attempted_at,solved,puzzle_rating,elo_before,
-        themes_before,session_id,duration,hints,tries,presented_at FROM interactions WHERE source=?"""
+    decision = (
+        "decision_at"
+        if any(
+            r[1] == "decision_at" for r in db.execute("PRAGMA table_info(interactions)")
+        )
+        else "NULL AS decision_at"
+    )
+    query = f"""SELECT event_id,player,puzzle,attempted_at,solved,puzzle_rating,elo_before,
+        themes_before,session_id,duration,hints,tries,presented_at,{decision} FROM interactions WHERE source=?"""
     params = [source]
     if player is not None:
         query += " AND player=?"
@@ -35,7 +42,8 @@ def events(db, source, player=None):
     for row in cur:
         event = dict(zip(keys, row))
         event["time"] = datetime.fromisoformat(event.pop("attempted_at"))
-        shown = event.pop("presented_at")
+        # Legacy shown is the feature cutoff used in chronological splits.
+        shown = event.pop("decision_at") or event.get("presented_at")
         event["shown"] = datetime.fromisoformat(shown) if shown else event["time"]
         yield event
 
@@ -140,7 +148,7 @@ class State:
 def replay(db, catalog, source, descriptors):
     import json
 
-    # Keep completed outcomes separate from presentation order. A whole slate can
+    # Keep completed outcomes separate from prediction order. A whole slate can
     # be shown together, and a later puzzle can finish before an earlier one.
     states = {
         player: State(initial)

@@ -33,3 +33,11 @@ Adjust --users and --horizon for sensitivity checks. Metrics include observed bi
 
 For consented data on a migrated database, create exports/ and run `.venv/bin/python -m src.cross_study --database data/app.sqlite --player NAME --output exports/case.json`. Omit --player for pooled local profiles. This reads recorded real predictions, first-exposure repeats at elapsed days 7, 14 and 30, game conversion by category and calculation first-move accuracy. It does not simulate unchosen actions. Check older logs for abandoned or legacy skip labels before interpretation. No personal database was evaluated for these reports.
 
+
+## Version 2 reproduction
+
+Use a fresh output directory. Run `.venv/bin/python -m src.cross_study --seed 117 --mean 1250 --spread 220 --users 100 --horizon 10 --output artifacts/sim-117-1250.json` and repeat for the other combinations of seeds 117 and 241 with means 1250 and 1550. The pilot reports predate M7–M9 and the 250-attempt condition. See [the version 2 table](research.md).
+
+Run `.venv/bin/python -m src.heldout --size 5000 --seed 93 --output artifacts/heldout-93.json`. This excludes development fixture IDs and matching starting piece placements. The [5,000-position report](study/v2/heldout.json) includes detections, label counts, agreement metrics and mismatch IDs. --minimum 2 requires multiple evidence tags, a coarse filter rather than calibrated confidence. --manual accepts a JSON mapping from sampled puzzle ID to a complete human-adjudicated tag list. No such human judgments were supplied.
+
+Of 135 pin detections, 125 overlapped 301 labels. Forks overlapped in 326 of 427 detections against 615 tags. Discovered attacks overlapped in 116 of 126 against 247. Deflection overlapped in 26 of 80, sacrifice in 54 of 107, defensive moves in 12 of 61 and quiet moves in 4 of 8. The 32 intermediate-move detections had no matching zwischenzug labels. Investigate tag vocabulary and continuation depth before promoting any of these rules. This is agreement with incomplete annotations, not ground truth.

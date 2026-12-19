@@ -6,3 +6,9 @@ The original hybrid and baseline policies remain available. Real MMR uses config
 
 Warm request cost grows with personal history. The first historical query builds an additional dense index. The existing production benchmark predates these changes. Calibrate source weights, test large catalogs and measure memory before widening use.
 
+
+## Source policies
+
+Select Hybrid + MMR in Recommendations to inspect fixed, count, theme or confidence weighting. A real profile needs classified or puzzle evidence matching a candidate to show adaptive shares. Fixed stays the training default. Count uses 50 / (50 + n) for game weight and the complement for puzzles. Missing per-theme sources return their share to the neutral prior. Theme weighting divides each source's observations by total observations plus three. Confidence uses decayed evidence mass with the same three prior units. Fast controls, pressure and missing dates can reduce game mass. Game and puzzle components merge into a single term when gated. Challenge, novelty, retention and diversity remain separate.
+
+Practice this theme restricts MMR candidates to the chosen tag. Practice similar positions uses the selected classified mistake within the current profile. The archive's numeric labels and disclosure of player history remain local.

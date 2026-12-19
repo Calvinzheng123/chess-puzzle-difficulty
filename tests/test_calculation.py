@@ -44,3 +44,33 @@ def test_exercise(tmp_path):
         assert result["lines"]
     assert c.post(url, json={"line": "X"}).json() == result
     assert len(c.get(root).json()) == 1
+
+
+@pytest.mark.parametrize(
+    "fen,san,uci",
+    [
+        ("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "O-O", "e1g1"),
+        ("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2", "exd6", "e5d6"),
+        ("4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a8=N", "a7a8n"),
+    ],
+)
+def test_special_moves(fen, san, uci):
+    assert parse(fen, san) == [uci]
+
+
+def test_later_alternative_not_inferred(monkeypatch):
+    from contextlib import nullcontext
+
+    monkeypatch.setattr(engine, "executable", lambda: "engine")
+    monkeypatch.setattr(
+        chess.engine.SimpleEngine, "popen_uci", lambda _: nullcontext(object())
+    )
+
+    def search(e, b, d, move=None):
+        return [dict(cp=-300 if move and move.uci() == "f7f6" else 10, mate=None)]
+
+    monkeypatch.setattr(engine, "search", search)
+    r = grade(
+        chess.STARTING_FEN, ["e2e4", "e7e5", "g1f3"], Answer(line="d4 f6 e4"), False
+    )
+    assert r["checks"] == [True, False, None] and r["credit"] < 1

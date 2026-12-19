@@ -1,5 +1,6 @@
 export type Profile = { player: string; source: string; rating: number };
 export type Settings = Profile & {
+  theme?: string;
   objective?: string;
   batch?: boolean;
   target: number;
@@ -30,6 +31,7 @@ export type Rec = {
   analysis?: {
     themes: string[];
     score: number;
+    weights?: Record<string, { game: number; puzzles: number; prior: number }>;
     components: Record<string, number>;
     sources: string[];
     version: string;
@@ -101,7 +103,7 @@ export const initial: Settings = {
   exploration: 1,
   spaced: true,
   showRating: true,
-  showProb: true,
+  showProb: false,
 };
 export const modes = [
   "adaptive",

@@ -37,3 +37,5 @@ Schema upgrades use additive SQLite columns. A complete catalog version must be 
 
 Native impressions keep prediction creation time as the model replay cutoff. The actual presentation event is puzzle_displayed. Elapsed practice time uses that event. Only completed native attempts update Elo. Historical provider dates may have partial precision. Use import timestamps for availability and exclude ambiguous dates from strict longitudinal analyses.
 
+
+Migration 6 adds preparation (real profile and JSON tournament settings), plan_days (profile and date with activity, rationale and manual completion), and assessment_pool (profile, puzzle, matched slot and issued calculation). The additive interactions.decision_at column holds the feature cutoff and presented_at holds display time for newly recorded API practice. See [decision timing](architecture.md).

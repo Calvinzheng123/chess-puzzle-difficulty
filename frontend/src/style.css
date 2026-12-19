@@ -101,7 +101,7 @@ nav button.active {
   background: #153329;
   color: var(--mint);
 }
-nav small {
+nav button small {
   margin-left: auto !important;
   color: inherit;
   background: #22352f;

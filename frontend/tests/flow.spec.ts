@@ -124,6 +124,11 @@ test("completed history and blind calculation", async ({ page }) => {
   if (process.env.TEST_ENGINE) {
     await page.getByText("Analyze with Stockfish").click();
     await page.getByRole("button", { name: /g4 · blunder/ }).click();
+    const bar = page.getByLabel("Go to ply 3");
+    await expect(bar).toHaveAttribute("aria-pressed", "true");
+    await page.getByLabel("Go to ply 1").click();
+    await bar.click();
+    await expect(page.getByText(/−M1/).first()).toBeVisible();
     await page.screenshot({ path: "test-results/history.png" });
   }
   await nav("Tactical Profile");
@@ -158,4 +163,53 @@ test("completed history and blind calculation", async ({ page }) => {
   ).toBeVisible();
   await page.getByRole("button", { name: /Reference ·/ }).click();
   await page.getByText("Next move").click();
+});
+
+test("narrow plan controls, menu focus and history", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  await expect(page.getByText("Find the best move")).toBeVisible();
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  await menu.click();
+  await expect(page.locator("nav button.active")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  async function open(n: string) {
+    await menu.click();
+    await page
+      .locator("nav")
+      .getByRole("button", { name: n, exact: true })
+      .click();
+  }
+  await open("Settings");
+  await page.getByLabel("Profile", { exact: true }).selectOption("new");
+  await page.getByLabel("Player name").fill("TournamentFixture");
+  await page.getByText("Save & train").click();
+  await expect(page.getByText("Find the best move")).toBeVisible();
+  await open("Training Plan");
+  await page.getByLabel("Tournament name").fill("LongEvent".repeat(10));
+  await page
+    .getByLabel("Tournament date")
+    .fill(new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10));
+  await page.getByLabel("Time control").fill("90 + 30");
+  await page.getByText("Create plan").click();
+  await expect(page.getByText(/sessions marked complete/)).toBeVisible();
+  await page.getByText("Mark done").first().click();
+  await expect(page.getByText(/1 session marked complete/)).toBeVisible();
+  await page.getByRole("button", { name: "Rest", exact: true }).first().click();
+  await expect(page.getByText("Planned recovery")).toBeVisible();
+  await page.screenshot({ path: "test-results/plan-narrow.png" });
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(375);
+  await open("Dashboard");
+  await page.goBack();
+  await expect(page.locator("h1")).toHaveText("Training Plan");
+  await page.reload();
+  await expect(page.getByText("Planned recovery")).toBeVisible();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.getByLabel("Toggle sidebar").click();
+  await page.reload();
+  await expect(page.getByLabel("Toggle sidebar")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
 });

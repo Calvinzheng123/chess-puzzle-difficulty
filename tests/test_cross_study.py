@@ -6,8 +6,8 @@ from fastapi.testclient import TestClient
 
 def test_protocol():
     a = experiment(Path("fixtures/demo.csv"), users=2, horizon=3)
-    assert a["source"] == "simulated" and len(a["rows"]) == 28
-    assert {r["history"] for r in a["rows"]} == {0, 10, 50, 100}
+    assert a["source"] == "simulated" and len(a["rows"]) == 50
+    assert {r["history"] for r in a["rows"]} == {0, 10, 50, 100, 250}
     assert all(r["n"] == 6 and 0 <= r["deviation"] <= 0.7 for r in a["rows"])
 
 
@@ -35,3 +35,12 @@ def test_observations(tmp_path):
         b = chess.Board(game["fen"])
     assert observed(path, "case")["native"]["n"] == 1
     assert observed(path, "other")["players"] == 0
+
+
+def test_priors():
+    from src.gating import shares
+
+    for mode in ("count", "confidence", "theme"):
+        assert shares(mode, 0, 0, 0, 0, 0) == (0, 0, 1)
+    assert shares("confidence", 0, 1, 0, 0.1, 0)[0] < 0.04
+    assert shares("theme", 50, 1, 20, 1, 20)[1] > shares("theme", 50, 1, 2, 1, 2)[1]

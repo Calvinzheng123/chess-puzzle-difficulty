@@ -33,3 +33,26 @@ Percentile intervals use 1,000 matched player resamples. These exploratory compa
 
 Freeze imports and engine versions, register outcomes and compare subsequent conversion per classified opportunity by time control. Measure retention on repeated and unseen positions separately. Use randomized policy assignment for causal learning claims. Defer learned player embeddings, reinforcement learning and bandits until there is adequate real evidence.
 
+
+## Adaptive weighting experiment, version 2
+
+We tested two new seeds and crossed each with two starting means, holding standard deviation at 220. These four synthetic cohorts use 100 users each. Player draws are paired across policies and means for a seed. The sample of 1,000 positions changes with seed. Each cohort covers 0, 10, 50, 100, 250 and 500 previous puzzles. Reports contain player-level percentile intervals versus M2. No fitting on these results was performed.
+
+[117 / 1250](study/v2/sim-117-1250.json) · [117 / 1550](study/v2/sim-117-1550.json) · [241 / 1250](study/v2/sim-241-1250.json) · [241 / 1550](study/v2/sim-241-1550.json)
+
+Unweighted means across the 24 cohort and history cells follow. Each list has ten items. Target gap uses the absolute difference from 70% per cell. Latency averages per-cell medians for the simulator only.
+
+| Policy | Weak exposure | Solved | Target gap | Diversity | Coverage | List ms |
+|---|---:|---:|---:|---:|---:|---:|
+| M0 | .2969 | .4739 | .2261 | .9301 | .6329 | .0561 |
+| M1 | .3120 | .6844 | .0160 | .8840 | .4784 | .0674 |
+| M2 | .3769 | .6710 | .0293 | .8106 | .4707 | .0477 |
+| M3 | .3720 | .6966 | .0104 | .7268 | .4452 | .0422 |
+| M4 | .3883 | .6675 | .0325 | .7762 | .4668 | .0410 |
+| M5 | .3760 | .6683 | .0317 | .8174 | .4757 | .0429 |
+| M6 | .2149 | .6771 | .0237 | .9933 | .3915 | .2130 |
+| M7 count | .3851 | .6678 | .0322 | .7980 | .4747 | .0537 |
+| M8 per theme | .3785 | .6666 | .0334 | .8233 | .4797 | .0534 |
+| M9 confidence | .3648 | .6675 | .0328 | .8405 | .4817 | .0527 |
+
+M7–M9 use the decayed M5 history with different source shares. M6 alone uses online updates and an overlap penalty. M4 led mean weak exposure. M3 came closest to the target. Adaptive weighting did not establish a consistent advantage. Keep fixed serving weights as the default. These approximations use shared gating functions and synthetic opportunities, not production ranking replay or evidence of human improvement.

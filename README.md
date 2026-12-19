@@ -1,10 +1,12 @@
 # ChessSense
 
-A local chess trainer that recommends puzzles based on a player's skill, recent attempts and tactical weaknesses. It combines a Python recommendation pipeline with a playable React board and server-validated chess moves.
+Personalized chess training through game-history analysis, adaptive recommendations, and tactical skill modeling.
 
-**What should a player practice next?** A puzzle's published rating describes its difficulty across players. ChessSense estimates an individual's chance of solving it, ranks candidates near a configurable target, then balances challenge, relevance, new motifs and scheduled reviews.
+![ChessSense training on a public puzzle with a synthetic profile](docs/quality/training.png)
 
-![ChessSense training with a synthetic profile](docs/training.png)
+## Why I built it
+
+I built ChessSense because I wanted to improve my over-the-board chess performance and understand how a recommendation system could identify what I should practice next. A puzzle rating tells me how difficult a position is, but it leaves out what I missed in my last tournament. I wanted to see how game history, tactical weaknesses, content retrieval and adaptive ranking could work together to guide practice.
 
 ## Run the demo
 
@@ -21,15 +23,23 @@ For development, run make api and make frontend in separate terminals. The local
 
 ## Train from your own games
 
-1. Create a real profile. Under Connected Accounts paste a completed standard PGN or link a public Chess.com or Lichess username. Only authorized Lichess access requests private puzzle activity. Provider integrations have been checked with mocks. See [setup and consent](docs/integrations.md) and [data controls](docs/privacy.md).
+1. Create a real profile. Under Connected Accounts paste a completed standard PGN or link a public Chess.com or Lichess username. Only authorized Lichess access requests private puzzle activity. Bounded public reads succeeded. Private OAuth and puzzle sync have been checked with mocks only. See [setup and consent](docs/integrations.md) and [data controls](docs/privacy.md).
 2. Install Stockfish locally or set STOCKFISH to its executable. Open My Games and analyze a completed game. Inspect [engine evidence](docs/game_analysis.md) and [tactical classification](docs/tactical_classification.md).
 3. Choose a [Tactical Profile](docs/personalization.md) practice block. Real MMR can draw from past mistakes. Ratings remain separate. Generation, display and completion are logged separately.
 4. Try [Calculation](docs/otb_training.md) for blind SAN entry, a configurable timer and post-submission replay. Deep game analysis unlocks eligible personal positions in Find the Best Move.
 
-![Completed fixture replay](docs/history.png)
-![Blind SAN training on a public fixture](docs/calculation.png)
+![Completed fixture replay](docs/quality/history.png)
+![Blind SAN training on a public fixture](docs/quality/calculation.png)
 
 In [two matched synthetic cohorts](docs/research.md), adding game evidence increased weak-motif exposure at zero prior puzzle attempts and reduced it at 500. This study measures recommendation behavior under simulation. Human learning remains unmeasured.
+
+## Training plans and evaluation
+
+**Training Plan** builds editable sessions around an upcoming event, available days, daily minutes, time control, review queue and personal evidence. Optional weekly assessments reserve unseen puzzles and report first-move accuracy, matching depth and decision time separately from repeated practice.
+
+[Adaptive weighting study](docs/research.md) · [Serving benchmark](docs/performance.md) · [Provider validation](docs/integration_validation.md) · [Before and after](docs/ui_audit.md)
+
+In four synthetic cohorts, fixed combined history averaged 38.83% weak-theme exposure. Count-based gating averaged 38.51%. Fixed weighting remains the default. On a local 10,000-puzzle benchmark, warm median response time changed from 47.60 to 40.91 ms while peak memory increased. These runs do not measure human learning.
 
 ## Architecture
 
@@ -51,9 +61,9 @@ flowchart LR
 
 **Feedback.** Completed attempts update global and theme Elo atomically. Reviews use 1, 2, 5, 14 or 30 days depending on hints, outcome and prior independent successes. A replayable history separates recommendation impressions from observed outcomes. The board hides solution tags and the line until completion. The separate explorer exposes ranking components for analysis.
 
-![Dashboard showing synthetic history](docs/dashboard.png)
+![Dashboard showing synthetic history](docs/quality/dashboard.png)
 
-[Mobile layout](docs/mobile.png) · [API and architecture](docs/architecture.md) · [Ranking details](docs/recommendation_system.md) · [Data dictionary](docs/data_dictionary.md)
+[Mobile layout](docs/quality/mobile.png) · [API and architecture](docs/architecture.md) · [Ranking details](docs/recommendation_system.md) · [Data dictionary](docs/data_dictionary.md)
 
 ## Data and training
 

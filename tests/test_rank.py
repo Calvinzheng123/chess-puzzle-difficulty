@@ -56,3 +56,51 @@ def test_schedule():
         due = schedule(db, "u", "real", "p", now, days != 1, days == 2)
         assert datetime.fromisoformat(due) == now + timedelta(days=days)
     db.close()
+
+
+def test_dynamic_first_matches_slate():
+    cat = {
+        str(i): Puzzle(1000 + i * 20, frozenset(["pin" if i % 2 else "fork"]))
+        for i in range(40)
+    }
+    index = Index(cat, "sklearn")
+    now = datetime.now(timezone.utc)
+    for previous in ([], ["1", "4"]):
+
+        def slate(dynamic):
+            return rank(
+                index,
+                State(1500),
+                now,
+                size=10,
+                due=["0"],
+                previous=previous,
+                first_only=dynamic,
+            )[0]
+
+        assert slate(True) == slate(False)[:1]
+
+
+def test_single_query_restores_thread_count():
+    import numpy as np
+    import pytest
+    from src.retrieval import search_neighbors
+
+    faiss = pytest.importorskip("faiss")
+    threads = faiss.omp_get_max_threads()
+    index = faiss.IndexFlatIP(2)
+    index.add(np.eye(2, dtype=np.float32))
+    assert list(search_neighbors(index, np.array([0, 1], dtype=np.float32), 2)) == [
+        1,
+        0,
+    ]
+    assert faiss.omp_get_max_threads() == threads
+
+    class Failure:
+        def search(self, *args):
+            assert faiss.omp_get_max_threads() == 1
+            raise ValueError
+
+    with pytest.raises(ValueError):
+        search_neighbors(Failure(), np.ones(2), 1)
+    assert faiss.omp_get_max_threads() == threads

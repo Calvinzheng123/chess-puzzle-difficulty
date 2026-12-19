@@ -59,3 +59,11 @@ flowchart LR
 
 The single-process API registers imports, game review and calculation routes alongside native training. See /api/docs under the built demo for the complete schema. Dynamic training requests one new item at a time, excludes prior displays in the session and uses up to five recent items for diversity. Explorer requests are separate. Background jobs commit incrementally and become interrupted on process restart. Resume from Connected Accounts or My Games. Only persisted completed games and server-selected training items are eligible for engine searches.
 
+
+## Decision and observation times
+
+An impression stores the ranking decision time shared by the batch. New interactions use decision_at as the cutoff for model reconstruction and presented_at for the actual first display. The legacy replay field shown remains the decision cutoff. For existing rows without decision_at, replay falls back to the old presented_at value and then the event time. No historical rows are rewritten. The practice event stream records display, first interaction, first legal submitted move and completion separately. Dynamic MMR computes only the first choice with the original slate constraints. Unseen items and skips produce no training outcome.
+
+Training Plan persists local schedules through /preparation/{player}. The assessment pool reserves up to four weekly sets on explicit opt-in. Reserved IDs are removed from ordinary candidate pools. Weekly grades live in calculations. Enrollment, schedule and progress are profile-specific.
+
+Compose waits for the backend health endpoint to answer before starting nginx. A local isolated two-container check used an internal network, no published ports and a disposable database. An initial run returned 502 during startup. After adding the health dependency, the first proxied health request and frontend HTML request both succeeded.

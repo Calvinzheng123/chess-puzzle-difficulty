@@ -104,7 +104,9 @@ export function Accounts({ root }: { root: string }) {
         />
         <div className="controls">
           <input
-            placeholder="Player aliases, comma separated"
+            aria-label="Player aliases, comma separated"
+            title="Separate names with commas"
+            placeholder="Player aliases"
             value={aliases}
             onChange={(e) => names(e.target.value)}
           />
@@ -117,7 +119,11 @@ export function Accounts({ root }: { root: string }) {
             <option>White</option>
             <option>Black</option>
           </select>
-          <select value={category} onChange={(e) => kind(e.target.value)}>
+          <select
+            aria-label="Game category"
+            value={category}
+            onChange={(e) => kind(e.target.value)}
+          >
             {[
               "OTB classical",
               "OTB rapid",
@@ -192,7 +198,11 @@ export function Accounts({ root }: { root: string }) {
           I consent to provider requests and local storage
         </label>
         <div className="controls">
-          <select value={platform} onChange={(e) => site(e.target.value)}>
+          <select
+            aria-label="Public platform"
+            value={platform}
+            onChange={(e) => site(e.target.value)}
+          >
             <option>chess.com</option>
             <option>lichess</option>
           </select>
@@ -216,7 +226,11 @@ export function Accounts({ root }: { root: string }) {
         </div>
         <h3>Sync options</h3>
         <div className="controls">
-          <select value={range} onChange={(e) => period(e.target.value)}>
+          <select
+            aria-label="Sync scope"
+            value={range}
+            onChange={(e) => period(e.target.value)}
+          >
             {[
               "New activity",
               "Last 30 days",
@@ -233,17 +247,28 @@ export function Accounts({ root }: { root: string }) {
           </select>
           {range === "Custom" && (
             <>
-              <input type="date" onChange={(e) => from(e.target.value)} />
-              <input type="date" onChange={(e) => to(e.target.value)} />
+              <input
+                aria-label="From"
+                type="date"
+                onChange={(e) => from(e.target.value)}
+              />
+              <input
+                aria-label="Through"
+                type="date"
+                onChange={(e) => to(e.target.value)}
+              />
             </>
           )}
-          <select onChange={(e) => tc(e.target.value)}>
+          <select aria-label="Speed" onChange={(e) => tc(e.target.value)}>
             <option value="">All speeds</option>
             {["bullet", "blitz", "rapid", "daily", "classical"].map((k) => (
               <option key={k}>{k}</option>
             ))}
           </select>
-          <select onChange={(e) => rate(e.target.value)}>
+          <select
+            aria-label="Rating status"
+            onChange={(e) => rate(e.target.value)}
+          >
             <option value="">Any rating status</option>
             <option>rated</option>
             <option>unrated</option>

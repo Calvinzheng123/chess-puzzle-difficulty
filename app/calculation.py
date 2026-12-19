@@ -16,6 +16,7 @@ from src.retrieval import target_rating
 
 
 class Start(BaseModel):
+    weekly: bool = False
     source: Literal["simulated", "real"] = "real"
     seconds: Literal[0, 60, 180, 300, 600, 900] = 180
     mixed: bool = False
@@ -78,6 +79,7 @@ def grade(fen, reference, answer, mixed):
             break
         prefix += 1
     conflict = prefix < min(len(reference), len(moves))
+    checks = [True] * prefix + [None] * (len(moves) - prefix)
     alt = None
     estimate = None
     lines = []
@@ -102,6 +104,17 @@ def grade(fen, reference, answer, mixed):
                     )[0]
                     alt = reasonable(best, chosen)
                     delta = best["cp"] - chosen["cp"]
+                    checks[prefix] = alt
+                    b.push_uci(moves[prefix])
+                    for i in range(prefix + 1, min(len(moves), prefix + 5)):
+                        if checks[i - 1] is not True:
+                            break
+                        best = analysis.search(engine, b, depth)[0]
+                        choice = analysis.search(
+                            engine, b, depth, b.parse_uci(moves[i])
+                        )[0]
+                        checks[i] = reasonable(best, choice)
+                        b.push_uci(moves[i])
         except (OSError, chess.engine.EngineError, TimeoutError):
             pass
     first = True if prefix else alt
@@ -113,7 +126,7 @@ def grade(fen, reference, answer, mixed):
         if not conflict
         else "Uncertain deviation"
         if alt is None
-        else "Reasonable alternative"
+        else "Alternative first difference accepted"
         if alt
         else "Outside engine tolerance"
     )
@@ -121,6 +134,7 @@ def grade(fen, reference, answer, mixed):
         submitted=replay(fen, moves),
         reference=replay(fen, reference),
         first=first,
+        checks=checks,
         prefix=prefix,
         depth=len(moves),
         defense=(prefix >= 2 if prefix != 1 else alt)
@@ -129,7 +143,9 @@ def grade(fen, reference, answer, mixed):
         verdict=verdict,
         alternative=alt,
         delta=delta,
-        credit=min(1, (prefix + int(alt is True)) / (1 if mixed else len(reference))),
+        credit=min(
+            1, sum(x is True for x in checks) / (1 if mixed else len(reference))
+        ),
         estimate=estimate,
         evaluation=answer.evaluation,
         accurate=answer.evaluation == estimate
@@ -154,6 +170,10 @@ def routes(api, connect, catalog):
                 raise HTTPException(404, "Create a profile first")
             pid = None
             key = None
+            if a.weekly and (a.mixed or a.source != "real"):
+                raise HTTPException(
+                    422, "Weekly assessments need real practice and catalog positions"
+                )
             if a.mixed:
                 if a.source != "real":
                     raise HTTPException(
@@ -180,12 +200,31 @@ def routes(api, connect, catalog):
                         args * 3,
                     )
                 }
+                used.update(
+                    r[0]
+                    for r in db.execute(
+                        "SELECT puzzle FROM interactions WHERE player=? AND source=?",
+                        args,
+                    )
+                )
+                if a.source == "real" and not a.weekly:
+                    used.update(
+                        r[0]
+                        for r in db.execute(
+                            "SELECT puzzle FROM assessment_pool WHERE player=?",
+                            (player,),
+                        )
+                    )
                 center = target_rating(row[0], 0.7)
                 key = min(
                     (k for k in catalog if k not in used),
                     key=lambda k: abs(catalog[k].rating - center),
                     default=None,
                 )
+                if a.weekly:
+                    from app.preparation import assessment
+
+                    key = assessment(db, player, catalog, used)
                 if not key:
                     raise HTTPException(409, "No fresh puzzles left")
                 b, moves = position(catalog[key], 1)
@@ -197,6 +236,11 @@ def routes(api, connect, catalog):
                 "INSERT INTO calculations VALUES (?,?,?,?,?,?,?,?,?,NULL,NULL)",
                 (token, *args, pid, key, fen, json.dumps(ref), now, a.seconds),
             )
+            if a.weekly:
+                db.execute(
+                    "UPDATE assessment_pool SET exercise=? WHERE player=? AND puzzle=?",
+                    (token, player, key),
+                )
             return dict(id=token, fen=fen, started=now, seconds=a.seconds)
 
     @api.post(root + "/{key}")
