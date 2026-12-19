@@ -131,7 +131,7 @@ for (const width of [1440, 390])
     await capture("profile");
     await nav("Calculation");
     await page.getByText("Start calculation").tap();
-    await expect(page.getByLabel("SAN variation")).toBeVisible();
+    await expect(page.getByText("Undo move", { exact: true })).toBeDisabled();
     await capture("calculation");
     await nav("Training Plan");
     await capture("plan");
