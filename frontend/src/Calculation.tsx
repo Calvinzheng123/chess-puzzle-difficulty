@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Chess, type Square } from "chess.js";
 import { Chessboard } from "react-chessboard";
 import { api } from "./client";
 type Exercise = { fen: string; id: string; started: string; seconds: number };
@@ -66,7 +67,9 @@ export function Calculation({
     [past, list] = useState<Grade[]>([]),
     [mode, choose] = useState(preset),
     [seconds, time] = useState(180),
-    [line, type] = useState(""),
+    [moves, setMoves] = useState<{ san: string; fen: string }[]>([]),
+    [selected, select] = useState(""),
+    [promotion, promote] = useState<{ from: string; to: string }>(),
     [evaluation, assess] = useState("unsure"),
     [error, fail] = useState(""),
     [busy, wait] = useState(false),
@@ -82,6 +85,7 @@ export function Calculation({
     fail("");
     try {
       if (exercise && !result) {
+        const line = moves.map((m) => m.san).join(" ");
         grade(await api<Grade>(root + "/" + exercise.id, { line, evaluation }));
       } else {
         const next = await api<Exercise>(root, {
@@ -93,7 +97,7 @@ export function Calculation({
         });
         set(next);
         grade(undefined);
-        type("");
+        edit([]);
         assess("unsure");
       }
       go(0);
@@ -107,7 +111,35 @@ export function Calculation({
   const frames = result
     ? (ref ? result.reference : result.submitted).frames
     : [];
-  const fen = frames[step] || exercise?.fen;
+  const fen = result ? frames[step] : (moves.at(-1)?.fen ?? exercise?.fen);
+  const board = fen && !result ? new Chess(fen) : undefined;
+  const single = mode === "mixed" || mode === "saved";
+  const limit = single ? 1 : 40;
+  const canMove =
+    !!board && !busy && moves.length < limit && !board.isGameOver();
+
+  function edit(next: typeof moves) {
+    select("");
+    promote(undefined);
+    setMoves(next);
+  }
+
+  function move(from: string, to: string, piece?: string) {
+    if (!board || !canMove || (promotion && !piece)) return false;
+    const legal = board
+      .moves({ square: from as Square, verbose: true })
+      .find((m) => m.to === to && (!piece || m.promotion === piece));
+    if (!legal) return false;
+    if (legal.promotion && !piece) {
+      select("");
+      promote({ from, to });
+      return false;
+    }
+    const played = board.move({ from, to, promotion: piece });
+    edit([...moves, { san: played.san, fen: board.fen() }]);
+    fail("");
+    return true;
+  }
   return (
     <article className="calculation">
       <h2>OTB calculation</h2>
@@ -154,7 +186,26 @@ export function Calculation({
                   (frames[0] || exercise?.fen)?.split(" ")[1] === "w"
                     ? "white"
                     : "black",
-                allowDragging: false,
+                allowDragging: canMove && !promotion,
+                animationDurationInMs: 100,
+                squareStyles:
+                  selected && board
+                    ? { [selected]: { boxShadow: "inset 0 0 0 4px #facc15" } }
+                    : {},
+                onPieceDrop: ({ sourceSquare, targetSquare }) => {
+                  select("");
+                  return !!targetSquare && move(sourceSquare, targetSquare);
+                },
+                onSquareClick: ({ square }) => {
+                  if (!canMove || !board || promotion) return;
+                  if (selected && move(selected, square)) return;
+                  select(
+                    selected !== square &&
+                      board.get(square as Square)?.color === board.turn()
+                      ? square
+                      : "",
+                  );
+                },
                 allowDrawingArrows: false,
               }}
             />
@@ -163,19 +214,60 @@ export function Calculation({
             {exercise && !result && (
               <>
                 <Clock x={exercise} />
-                <p>
-                  {fen.split(" ")[1] === "w" ? "White" : "Black"} to move ·{" "}
-                  {mode === "line" || mode === "weekly"
-                    ? "Calculate both sides without moving pieces."
-                    : "Choose one move."}
+                <p role="status">
+                  {promotion
+                    ? "Choose a promotion piece"
+                    : canMove
+                      ? (board?.turn() === "w" ? "White" : "Black") + " to move"
+                      : "Submit your answer or undo a move"}{" "}
+                  · {moves.length} {moves.length === 1 ? "move" : "moves"}
                 </p>
-                <textarea
-                  aria-label="SAN variation"
-                  placeholder="SAN for both sides, e.g. 1. e4 e5 2. Nf3"
-                  value={line}
-                  onChange={(e) => type(e.target.value)}
-                />
-                <p>Evaluate the starting position for the side to move</p>
+                {promotion ? (
+                  <div
+                    className="controls"
+                    role="group"
+                    aria-label="Choose promotion"
+                  >
+                    {["Queen", "Rook", "Bishop", "Knight"].map((name, i) => (
+                      <button
+                        key={name}
+                        onClick={() =>
+                          move(promotion.from, promotion.to, "qrbn"[i])
+                        }
+                      >
+                        {name}
+                      </button>
+                    ))}
+                    <button onClick={() => promote(undefined)}>Cancel</button>
+                  </div>
+                ) : (
+                  <>
+                    <p>
+                      {single
+                        ? "Drag a piece to make your move."
+                        : "Drag pieces for both sides, then submit your line."}{" "}
+                      You can also tap two squares.
+                    </p>
+                    <div className="controls">
+                      <button
+                        disabled={busy || !moves.length}
+                        onClick={() => edit(moves.slice(0, -1))}
+                      >
+                        Undo move
+                      </button>
+                      <button
+                        disabled={busy || !moves.length}
+                        onClick={() => edit([])}
+                      >
+                        Reset board
+                      </button>
+                    </div>
+                  </>
+                )}
+                <p>
+                  Starting position for{" "}
+                  {exercise.fen.split(" ")[1] === "w" ? "White" : "Black"}
+                </p>
                 <select
                   aria-label="Position evaluation"
                   value={evaluation}
@@ -187,7 +279,7 @@ export function Calculation({
                 </select>
                 <button
                   className="green full"
-                  disabled={busy || !line.trim()}
+                  disabled={busy || !!promotion || !moves.length}
                   onClick={run}
                 >
                   Submit variation
